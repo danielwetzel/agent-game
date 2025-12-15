@@ -19,7 +19,7 @@ export function Home() {
 
   // Show intro for first-time visitors
   useEffect(() => {
-    const hasSeenIntro = localStorage.getItem('spyhunt_intro_seen')
+    const hasSeenIntro = localStorage.getItem('secrettask_intro_seen')
     if (!hasSeenIntro) {
       setShowIntro(true)
     }
@@ -51,14 +51,16 @@ export function Home() {
 
   const handleCloseIntro = () => {
     setShowIntro(false)
-    localStorage.setItem('spyhunt_intro_seen', 'true')
+    localStorage.setItem('secrettask_intro_seen', 'true')
   }
 
   const createSessionMutation = useMutation({
     mutationFn: () => apiClient.createSession({
       name,
-      category: 'default',
-      settings: {}
+      settings: {
+        environment: 'virtual',
+        teamMode: 'solo'
+      }
     }),
     onSuccess: (data) => {
       const sessionData = {
@@ -109,14 +111,11 @@ export function Home() {
 
       <div className="max-w-md w-full">
         <div className="text-center mb-8">
-          <h1 className="text-5xl font-bold bg-gradient-to-r from-blue-400 via-purple-500 to-pink-500 bg-clip-text text-transparent mb-2 animate-fade-in inline-flex items-start justify-center gap-3">
-            Spy Hunt
-            <span className="px-2 py-0.5 text-xs font-semibold bg-gradient-to-r from-purple-500 to-pink-500 text-white rounded-full mt-1">
-              v2
-            </span>
+          <h1 className="text-5xl font-bold bg-gradient-to-r from-purple-400 via-pink-500 to-orange-500 bg-clip-text text-transparent mb-2 animate-fade-in">
+            Secret Agent
           </h1>
           <p className="text-muted-foreground mb-4">
-            Now even better
+            The ultimate party game of deception
           </p>
           <Button
             variant="ghost"

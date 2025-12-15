@@ -1,5 +1,4 @@
 import { SessionState, SessionCode, PlayerId } from '../types';
-import { clearSessionWordHistory } from './words';
 
 // Session expiration time: 12 hours in milliseconds
 const SESSION_EXPIRATION_MS = 12 * 60 * 60 * 1000;
@@ -9,8 +8,6 @@ export interface SessionStore {
   tokens: Map<string, PlayerId>;
   sockets: Map<PlayerId, Set<string>>;
   timers: {
-    vote?: NodeJS.Timeout;
-    whiteGuess?: NodeJS.Timeout;
     disconnectGrace?: Map<PlayerId, NodeJS.Timeout>;
   };
   createdAt: number; // Timestamp when session was created
@@ -55,11 +52,7 @@ class GameStore {
     const session = this.sessions.get(code);
     if (session) {
       // Clean up timers
-      if (session.timers.vote) clearTimeout(session.timers.vote);
-      if (session.timers.whiteGuess) clearTimeout(session.timers.whiteGuess);
       session.timers.disconnectGrace?.forEach(timer => clearTimeout(timer));
-      // Clean up word/place history
-      clearSessionWordHistory(code);
       this.sessions.delete(code);
     }
   }

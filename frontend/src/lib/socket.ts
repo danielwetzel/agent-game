@@ -73,24 +73,19 @@ class SocketManager {
     this.socket.emit('ws/join_session', { code, playerToken: token })
   }
 
-  confirmSpoken(code: string, token: string) {
+  submitTricks(code: string, token: string, trickedPlayerIds: string[]) {
     if (!this.socket) return
-    this.socket.emit('ws/turn/confirm_spoken', { code, playerToken: token })
+    this.socket.emit('ws/submit_tricks', { code, playerToken: token, trickedPlayerIds })
   }
 
-  castVote(code: string, token: string, targetPlayerId: string | null) {
+  advanceReveal(code: string, token: string) {
     if (!this.socket) return
-    this.socket.emit('ws/vote/cast', { code, playerToken: token, targetPlayerId })
+    this.socket.emit('ws/host/advance_reveal', { code, playerToken: token })
   }
 
-  submitWhiteGuess(code: string, token: string, guess: string) {
+  recallPlayers(code: string, token: string) {
     if (!this.socket) return
-    this.socket.emit('white/guess', { code, playerToken: token, guess })
-  }
-
-  skipPlayer(code: string, token: string) {
-    if (!this.socket) return
-    this.socket.emit('ws/host/skip_player', { code, playerToken: token })
+    this.socket.emit('ws/host/recall_players', { code, playerToken: token })
   }
 }
 

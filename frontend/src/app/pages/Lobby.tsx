@@ -5,19 +5,18 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import { Avatar, AvatarFallback } from '@/components/ui/avatar'
-import { Copy, Users, Play, Crown, Palette, Check, Loader2, HelpCircle, MapPin, MessageSquare } from 'lucide-react'
+import { Copy, Users, Play, Crown, Palette, Check, Loader2, HelpCircle, MapPin, Wifi, UserCheck, LogOut } from 'lucide-react'
 import { useSessionStore, getStoredSession } from '@/lib/session-store'
 import { apiClient } from '@/lib/api'
 import { formatSessionCode, cn } from '@/lib/utils'
 import { toast } from '@/lib/use-toast'
 import { EmojiSelector } from '@/components/game/EmojiSelector'
 import { GameIntroCarousel } from '@/components/game/GameIntroCarousel'
-import { GameMode } from '@/types'
 
 export function Lobby() {
   const { code } = useParams<{ code: string }>()
   const navigate = useNavigate()
-  const { session, me, setMe, connect, isConnected } = useSessionStore()
+  const { session, me, setMe, connect, isConnected, reset } = useSessionStore()
   const [showHowToPlay, setShowHowToPlay] = useState(false)
 
   const startGameMutation = useMutation({
@@ -56,17 +55,18 @@ export function Lobby() {
     }
   })
 
-  const updateGameModeMutation = useMutation({
-    mutationFn: (gameMode: GameMode) => apiClient.updateGameMode(code!, me.token!, gameMode),
-    onSuccess: (data) => {
+  const updateSettingsMutation = useMutation({
+    mutationFn: (settings: { environment?: 'virtual' | 'outdoors'; teamMode?: 'solo' | 'paired' }) =>
+      apiClient.updateSettings(code!, me.token!, settings),
+    onSuccess: () => {
       toast({
-        title: "Game mode updated!",
-        description: data.gameMode === 'places_roles' ? "Playing Places + Roles" : "Playing Classic Word Mode"
+        title: "Settings updated!",
+        description: "Game settings have been changed"
       })
     },
     onError: (error) => {
       toast({
-        title: "Couldn't change game mode",
+        title: "Couldn't update settings",
         description: error.message,
         variant: "destructive"
       })
@@ -115,7 +115,7 @@ export function Lobby() {
   const nonHostPlayers = session?.players.filter(p => p.id !== session.hostPlayerId) ?? []
   const allReady = nonHostPlayers.every(p => p.isReady)
   const readyCount = nonHostPlayers.filter(p => p.isReady).length
-  const canStart = session && session.players.length >= 4 && allReady
+  const canStart = session && session.players.length >= 3 && allReady
   const myPlayer = session?.players.find(p => p.id === me.playerId)
 
   if (!session || !isConnected) {
@@ -132,44 +132,57 @@ export function Lobby() {
   return (
     <div className="min-h-screen p-4">
       <div className="max-w-4xl mx-auto">
-        {/* How to Play Modal */}
-        {showHowToPlay && (
-          <GameIntroCarousel
-            onClose={() => setShowHowToPlay(false)}
-            gameMode={session.gameMode}
-          />
-        )}
-
         {/* Header */}
         <div className="text-center mb-8">
           <div className="flex items-center justify-center gap-3 mb-4">
             <h1 className="text-3xl font-bold">Game Lobby</h1>
-            <Badge variant="outline" className="text-lg px-3 py-1">
-              {formatSessionCode(session.code)}
-            </Badge>
-            <Button
-              variant="ghost"
-              size="icon"
+            <button
               onClick={handleCopyCode}
-              className="h-8 w-8"
+              className="inline-flex items-center gap-2 px-3 py-1 text-lg font-mono rounded-md border border-border bg-muted/50 hover:bg-muted transition-colors"
             >
-              <Copy className="h-4 w-4" />
-            </Button>
+              {formatSessionCode(session.code)}
+              <Copy className="h-4 w-4 text-muted-foreground" />
+            </button>
           </div>
 
-          {/* Game Mode Badge */}
-          <div className="flex justify-center mb-4">
-            {session.gameMode === 'places_roles' ? (
-              <Badge className="bg-purple-500/20 text-purple-400 border-purple-500/30 px-3 py-1 gap-1.5">
-                <MapPin className="h-3.5 w-3.5" />
-                Places + Roles Mode
-              </Badge>
-            ) : (
-              <Badge className="bg-primary/20 text-primary border-primary/30 px-3 py-1 gap-1.5">
-                <MessageSquare className="h-3.5 w-3.5" />
-                Classic Word Mode
-              </Badge>
-            )}
+          {/* Game Settings Badges */}
+          <div className="flex justify-center gap-2 mb-4 flex-wrap">
+            <Badge className={cn(
+              "px-3 py-1 gap-1.5",
+              session.settings.environment === 'virtual'
+                ? "bg-blue-500/20 text-blue-400 border-blue-500/30"
+                : "bg-green-500/20 text-green-400 border-green-500/30"
+            )}>
+              {session.settings.environment === 'virtual' ? (
+                <>
+                  <Wifi className="h-3.5 w-3.5" />
+                  Virtual
+                </>
+              ) : (
+                <>
+                  <MapPin className="h-3.5 w-3.5" />
+                  Outdoors
+                </>
+              )}
+            </Badge>
+            <Badge className={cn(
+              "px-3 py-1 gap-1.5",
+              session.settings.teamMode === 'solo'
+                ? "bg-orange-500/20 text-orange-400 border-orange-500/30"
+                : "bg-pink-500/20 text-pink-400 border-pink-500/30"
+            )}>
+              {session.settings.teamMode === 'solo' ? (
+                <>
+                  <UserCheck className="h-3.5 w-3.5" />
+                  Solo
+                </>
+              ) : (
+                <>
+                  <Users className="h-3.5 w-3.5" />
+                  Paired Teams
+                </>
+              )}
+            </Badge>
           </div>
 
           <div className="flex items-center justify-center gap-4 text-muted-foreground text-sm">
@@ -183,9 +196,9 @@ export function Lobby() {
                 {readyCount}/{nonHostPlayers.length} ready
               </span>
             </div>
-            {session.players.length < 4 && (
+            {session.players.length < 3 && (
               <span className="text-yellow-400">
-                Need {4 - session.players.length} more
+                Need {3 - session.players.length} more
               </span>
             )}
           </div>
@@ -302,91 +315,159 @@ export function Lobby() {
             </CardHeader>
             <CardContent>
               <div className="space-y-4">
-                {/* Game Mode Selector */}
+                {/* Environment Selector */}
                 <div className="space-y-2">
-                  <p className="text-sm font-medium">Game Mode</p>
+                  <p className="text-sm font-medium">Environment</p>
                   <div className="grid grid-cols-2 gap-2">
                     <button
                       type="button"
-                      onClick={() => updateGameModeMutation.mutate('word')}
-                      disabled={updateGameModeMutation.isPending}
+                      onClick={() => updateSettingsMutation.mutate({ environment: 'virtual' })}
+                      disabled={updateSettingsMutation.isPending}
                       className={cn(
                         "relative p-3 rounded-lg border-2 transition-all duration-200",
-                        "hover:border-primary/50 hover:bg-primary/5",
+                        "hover:border-blue-500/50 hover:bg-blue-500/5",
                         "disabled:opacity-50 disabled:cursor-not-allowed",
-                        session.gameMode === 'word'
-                          ? "border-primary bg-primary/10 shadow-lg shadow-primary/20"
+                        session.settings.environment === 'virtual'
+                          ? "border-blue-500 bg-blue-500/10 shadow-lg shadow-blue-500/20"
                           : "border-muted bg-muted/10"
                       )}
                     >
                       <div className="flex flex-col items-center gap-2">
                         <div className={cn(
                           "p-2 rounded-full",
-                          session.gameMode === 'word' ? "bg-primary/20" : "bg-muted/30"
+                          session.settings.environment === 'virtual' ? "bg-blue-500/20" : "bg-muted/30"
                         )}>
-                          <MessageSquare className={cn(
+                          <Wifi className={cn(
                             "h-5 w-5",
-                            session.gameMode === 'word' ? "text-primary" : "text-muted-foreground"
+                            session.settings.environment === 'virtual' ? "text-blue-400" : "text-muted-foreground"
                           )} />
                         </div>
                         <div>
                           <p className={cn(
                             "font-semibold text-sm",
-                            session.gameMode === 'word' ? "text-primary" : "text-foreground"
-                          )}>Classic</p>
-                          <p className="text-xs text-muted-foreground">Secret Word</p>
+                            session.settings.environment === 'virtual' ? "text-blue-400" : "text-foreground"
+                          )}>Virtual</p>
+                          <p className="text-xs text-muted-foreground">Online tasks</p>
                         </div>
                       </div>
-                      {session.gameMode === 'word' && (
-                        <div className="absolute top-1 right-1 w-2 h-2 rounded-full bg-primary animate-pulse" />
+                      {session.settings.environment === 'virtual' && (
+                        <div className="absolute top-1 right-1 w-2 h-2 rounded-full bg-blue-500 animate-pulse" />
                       )}
                     </button>
 
                     <button
                       type="button"
-                      onClick={() => updateGameModeMutation.mutate('places_roles')}
-                      disabled={updateGameModeMutation.isPending}
+                      onClick={() => updateSettingsMutation.mutate({ environment: 'outdoors' })}
+                      disabled={updateSettingsMutation.isPending}
                       className={cn(
                         "relative p-3 rounded-lg border-2 transition-all duration-200",
-                        "hover:border-purple-500/50 hover:bg-purple-500/5",
+                        "hover:border-green-500/50 hover:bg-green-500/5",
                         "disabled:opacity-50 disabled:cursor-not-allowed",
-                        session.gameMode === 'places_roles'
-                          ? "border-purple-500 bg-purple-500/10 shadow-lg shadow-purple-500/20"
+                        session.settings.environment === 'outdoors'
+                          ? "border-green-500 bg-green-500/10 shadow-lg shadow-green-500/20"
                           : "border-muted bg-muted/10"
                       )}
                     >
                       <div className="flex flex-col items-center gap-2">
                         <div className={cn(
                           "p-2 rounded-full",
-                          session.gameMode === 'places_roles' ? "bg-purple-500/20" : "bg-muted/30"
+                          session.settings.environment === 'outdoors' ? "bg-green-500/20" : "bg-muted/30"
                         )}>
                           <MapPin className={cn(
                             "h-5 w-5",
-                            session.gameMode === 'places_roles' ? "text-purple-400" : "text-muted-foreground"
+                            session.settings.environment === 'outdoors' ? "text-green-400" : "text-muted-foreground"
                           )} />
                         </div>
                         <div>
                           <p className={cn(
                             "font-semibold text-sm",
-                            session.gameMode === 'places_roles' ? "text-purple-400" : "text-foreground"
-                          )}>Places + Roles</p>
-                          <p className="text-xs text-muted-foreground">Location Game</p>
+                            session.settings.environment === 'outdoors' ? "text-green-400" : "text-foreground"
+                          )}>Outdoors</p>
+                          <p className="text-xs text-muted-foreground">In-person tasks</p>
                         </div>
                       </div>
-                      {session.gameMode === 'places_roles' && (
-                        <div className="absolute top-1 right-1 w-2 h-2 rounded-full bg-purple-500 animate-pulse" />
+                      {session.settings.environment === 'outdoors' && (
+                        <div className="absolute top-1 right-1 w-2 h-2 rounded-full bg-green-500 animate-pulse" />
                       )}
                     </button>
                   </div>
                 </div>
 
-                {/* Game Settings */}
-                <div className="flex items-center justify-between p-3 rounded-lg bg-muted/20">
-                  <div>
-                    <p className="text-sm text-muted-foreground">
-                      Vote Time: {session.settings.voteSeconds}s •
-                      Guess Time: {session.settings.whiteGuessSeconds}s
-                    </p>
+                {/* Team Mode Selector */}
+                <div className="space-y-2">
+                  <p className="text-sm font-medium">Team Mode</p>
+                  <div className="grid grid-cols-2 gap-2">
+                    <button
+                      type="button"
+                      onClick={() => updateSettingsMutation.mutate({ teamMode: 'solo' })}
+                      disabled={updateSettingsMutation.isPending}
+                      className={cn(
+                        "relative p-3 rounded-lg border-2 transition-all duration-200",
+                        "hover:border-orange-500/50 hover:bg-orange-500/5",
+                        "disabled:opacity-50 disabled:cursor-not-allowed",
+                        session.settings.teamMode === 'solo'
+                          ? "border-orange-500 bg-orange-500/10 shadow-lg shadow-orange-500/20"
+                          : "border-muted bg-muted/10"
+                      )}
+                    >
+                      <div className="flex flex-col items-center gap-2">
+                        <div className={cn(
+                          "p-2 rounded-full",
+                          session.settings.teamMode === 'solo' ? "bg-orange-500/20" : "bg-muted/30"
+                        )}>
+                          <UserCheck className={cn(
+                            "h-5 w-5",
+                            session.settings.teamMode === 'solo' ? "text-orange-400" : "text-muted-foreground"
+                          )} />
+                        </div>
+                        <div>
+                          <p className={cn(
+                            "font-semibold text-sm",
+                            session.settings.teamMode === 'solo' ? "text-orange-400" : "text-foreground"
+                          )}>Solo</p>
+                          <p className="text-xs text-muted-foreground">Individual tasks</p>
+                        </div>
+                      </div>
+                      {session.settings.teamMode === 'solo' && (
+                        <div className="absolute top-1 right-1 w-2 h-2 rounded-full bg-orange-500 animate-pulse" />
+                      )}
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => updateSettingsMutation.mutate({ teamMode: 'paired' })}
+                      disabled={updateSettingsMutation.isPending}
+                      className={cn(
+                        "relative p-3 rounded-lg border-2 transition-all duration-200",
+                        "hover:border-pink-500/50 hover:bg-pink-500/5",
+                        "disabled:opacity-50 disabled:cursor-not-allowed",
+                        session.settings.teamMode === 'paired'
+                          ? "border-pink-500 bg-pink-500/10 shadow-lg shadow-pink-500/20"
+                          : "border-muted bg-muted/10"
+                      )}
+                    >
+                      <div className="flex flex-col items-center gap-2">
+                        <div className={cn(
+                          "p-2 rounded-full",
+                          session.settings.teamMode === 'paired' ? "bg-pink-500/20" : "bg-muted/30"
+                        )}>
+                          <Users className={cn(
+                            "h-5 w-5",
+                            session.settings.teamMode === 'paired' ? "text-pink-400" : "text-muted-foreground"
+                          )} />
+                        </div>
+                        <div>
+                          <p className={cn(
+                            "font-semibold text-sm",
+                            session.settings.teamMode === 'paired' ? "text-pink-400" : "text-foreground"
+                          )}>Paired</p>
+                          <p className="text-xs text-muted-foreground">Team tasks</p>
+                        </div>
+                      </div>
+                      {session.settings.teamMode === 'paired' && (
+                        <div className="absolute top-1 right-1 w-2 h-2 rounded-full bg-pink-500 animate-pulse" />
+                      )}
+                    </button>
                   </div>
                 </div>
 
@@ -399,8 +480,8 @@ export function Lobby() {
                   <Play className="h-4 w-4 mr-2" />
                   {startGameMutation.isPending
                     ? 'Starting Game...'
-                    : session.players.length < 4
-                      ? `Need ${4 - session.players.length} More Players`
+                    : session.players.length < 3
+                      ? `Need ${3 - session.players.length} More Players`
                       : !allReady
                         ? `Waiting for ${nonHostPlayers.length - readyCount} player(s)`
                         : 'Start Game'
@@ -417,44 +498,33 @@ export function Lobby() {
           </Card>
         )}
 
-        {/* Instructions */}
-        <Card className="game-card mt-6">
-          <CardHeader className="flex flex-row items-center justify-between">
-            <CardTitle className="flex items-center gap-2">
-              <HelpCircle className="h-5 w-5" />
-              How to Play
-            </CardTitle>
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => setShowHowToPlay(true)}
-              className="gap-1.5"
-            >
-              <HelpCircle className="h-4 w-4" />
-              View Tutorial
-            </Button>
-          </CardHeader>
-          <CardContent>
-            {session.gameMode === 'places_roles' ? (
-              <div className="space-y-2 text-sm text-muted-foreground">
-                <p>• Everyone is at the same secret location with unique roles</p>
-                <p>• One player (Mr/Ms White) doesn't know the place or their role</p>
-                <p>• Take turns asking questions: "How did you get here?", "What are you doing?"</p>
-                <p>• Answer in character based on your role and location</p>
-                <p>• Vote for who you think is Mr/Ms White - they must blend in!</p>
-                <p>• If White is caught, they get one chance to guess the location!</p>
-              </div>
-            ) : (
-              <div className="space-y-2 text-sm text-muted-foreground">
-                <p>• Everyone gets the same secret word except one player (Mr/Ms White)</p>
-                <p>• Take turns giving clues about the word without saying it</p>
-                <p>• After everyone speaks, vote for who you think is Mr/Ms White</p>
-                <p>• If White is caught, they get one chance to guess the word!</p>
-              </div>
-            )}
-          </CardContent>
-        </Card>
+        {/* Footer Actions */}
+        <div className="mt-6 flex items-center justify-center gap-4">
+          <Button
+            variant="ghost"
+            size="lg"
+            onClick={() => setShowHowToPlay(true)}
+            className="text-muted-foreground hover:text-foreground gap-2"
+          >
+            <HelpCircle className="h-5 w-5" />
+            How to Play
+          </Button>
+          <Button
+            variant="ghost"
+            size="lg"
+            onClick={() => { reset(); navigate('/'); }}
+            className="text-muted-foreground hover:text-red-400 gap-2"
+          >
+            <LogOut className="h-5 w-5" />
+            Leave Lobby
+          </Button>
+        </div>
       </div>
+
+      {/* How to Play Carousel */}
+      {showHowToPlay && (
+        <GameIntroCarousel onClose={() => setShowHowToPlay(false)} />
+      )}
     </div>
   )
 }

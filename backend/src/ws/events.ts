@@ -13,7 +13,7 @@ export function setupSocketEvents(io: any) {
       try {
         const { code, playerToken } = data;
         const session = gameStore.getSession(code);
-        
+
         if (!session) {
           socket.emit('error', { code: 404, message: 'Session not found' });
           return;
@@ -27,10 +27,10 @@ export function setupSocketEvents(io: any) {
 
         // Join the session room
         await socket.join(code);
-        
+
         // Track socket connection
         gameStore.addSocket(code, playerId, socket.id);
-        
+
         // Update player connection status
         const player = session.state.players.find(p => p.id === playerId);
         if (player) {
@@ -38,129 +38,184 @@ export function setupSocketEvents(io: any) {
           gameStore.updateState(code, session.state);
         }
 
-        // Send current session state (hide secrets)
-        const sanitizedState = {
-          ...session.state,
-          secretWord: null,
-          secretPlace: null,
-          playerRoles: null
-        };
-        
-        socket.emit('session/state', sanitizedState);
-        
+        // Send current session state
+        socket.emit('session/state', session.state);
+
         // Broadcast player connection update
         socket.to(code).emit('session/players_update', session.state.players);
 
-        // If game is in progress and player needs private role info
-        if ((session.state.phase === 'round_play' ||
-             session.state.phase === 'voting' ||
-             session.state.phase === 'white_guess') && player) {
+        // If game is in action_phase or later and player needs their task
+        if ((session.state.phase === 'action_phase' ||
+             session.state.phase === 'selection' ||
+             session.state.phase === 'reveal') && player) {
 
-          let role;
-          if (player.isWhite) {
-            role = { role: 'white' as const };
-          } else if (session.state.gameMode === 'places_roles') {
-            role = {
-              role: 'place_role' as const,
-              place: session.state.secretPlace!,
-              playerRole: session.state.playerRoles![playerId]
-            };
-          } else {
-            role = { role: 'word' as const, word: session.state.secretWord! };
+          // Find and resend the player's task
+          const playerTask = session.state.tasks.find(pt => pt.assignedTo.includes(playerId));
+          if (playerTask) {
+            const tasksData = await import('../words/tasks.json');
+            const task = (tasksData as any).default.find((t: any) => t.id === playerTask.taskId);
+
+            if (task) {
+              const partnerId = playerTask.assignedTo.find(id => id !== playerId);
+              socket.emit('game/task_assigned', {
+                taskId: task.id,
+                taskText: task.text,
+                partnerId
+              });
+            }
           }
-
-          socket.emit('game/dealt_private', role);
         }
 
         console.log(`Player ${playerId} joined session ${code}`);
-        
+
       } catch (error) {
         console.error('Error joining session:', error);
         socket.emit('error', { code: 500, message: 'Internal server error' });
       }
     });
 
-    // Player confirms they have spoken
-    socket.on('ws/turn/confirm_spoken', (data: { code: string; playerToken: string }) => {
+    // Host advances from action_phase to selection
+    socket.on('ws/host/advance_to_selection', (data: { code: string; playerToken: string }) => {
       try {
         const { code, playerToken } = data;
         const playerId = gameStore.getPlayerIdFromToken(code, playerToken);
-        
+
         if (!playerId) {
           socket.emit('error', { code: 401, message: 'Invalid token' });
           return;
         }
 
-        gameEngine.confirmSpoken(code, playerId);
-        
+        gameEngine.advanceToSelection(code, playerId);
+
       } catch (error) {
-        console.error('Error confirming spoken:', error);
+        console.error('Error advancing to selection:', error);
         socket.emit('error', { code: 500, message: 'Internal server error' });
       }
     });
 
-    // Cast vote
-    socket.on('ws/vote/cast', (data: { code: string; playerToken: string; targetPlayerId: string | null }) => {
+    // Alias for frontend compatibility
+    socket.on('ws/host/recall_players', (data: { code: string; playerToken: string }) => {
       try {
-        const { code, playerToken, targetPlayerId } = data;
+        const { code, playerToken } = data;
         const playerId = gameStore.getPlayerIdFromToken(code, playerToken);
-        
+
         if (!playerId) {
           socket.emit('error', { code: 401, message: 'Invalid token' });
           return;
         }
 
-        gameEngine.castVote(code, playerId, targetPlayerId);
-        
+        gameEngine.advanceToSelection(code, playerId);
+
       } catch (error) {
-        console.error('Error casting vote:', error);
+        console.error('Error advancing to selection:', error);
         socket.emit('error', { code: 500, message: 'Internal server error' });
       }
     });
 
-    // White player guess
-    socket.on('white/guess', (data: { code: string; playerToken: string; guess: string }) => {
+    // Player submits who they tricked
+    socket.on('ws/submit_tricks', (data: { code: string; playerToken: string; trickedPlayerIds: string[] }) => {
       try {
-        const { code, playerToken, guess } = data;
+        const { code, playerToken, trickedPlayerIds } = data;
         const playerId = gameStore.getPlayerIdFromToken(code, playerToken);
-        
+
         if (!playerId) {
           socket.emit('error', { code: 401, message: 'Invalid token' });
           return;
         }
 
-        gameEngine.submitWhiteGuess(code, playerId, guess);
-        
+        gameEngine.submitTricks(code, playerId, trickedPlayerIds);
+
       } catch (error) {
-        console.error('Error submitting white guess:', error);
+        console.error('Error submitting tricks:', error);
         socket.emit('error', { code: 500, message: 'Internal server error' });
       }
     });
 
-    // Host skips current player's turn
-    socket.on('ws/host/skip_player', (data: { code: string; playerToken: string }) => {
+    // Host advances from selection to reveal
+    socket.on('ws/host/advance_to_reveal', (data: { code: string; playerToken: string }) => {
+      try {
+        const { code, playerToken } = data;
+        const playerId = gameStore.getPlayerIdFromToken(code, playerToken);
+
+        if (!playerId) {
+          socket.emit('error', { code: 401, message: 'Invalid token' });
+          return;
+        }
+
+        gameEngine.advanceToReveal(code, playerId);
+
+      } catch (error) {
+        console.error('Error advancing to reveal:', error);
+        socket.emit('error', { code: 500, message: 'Internal server error' });
+      }
+    });
+
+    // Host navigates reveal forward
+    socket.on('ws/host/next_reveal', (data: { code: string; playerToken: string }) => {
+      try {
+        const { code, playerToken } = data;
+        const playerId = gameStore.getPlayerIdFromToken(code, playerToken);
+
+        if (!playerId) {
+          socket.emit('error', { code: 401, message: 'Invalid token' });
+          return;
+        }
+
+        gameEngine.nextReveal(code, playerId);
+
+      } catch (error) {
+        console.error('Error advancing reveal:', error);
+        socket.emit('error', { code: 500, message: 'Internal server error' });
+      }
+    });
+
+    // Smart reveal advance (frontend compatibility)
+    socket.on('ws/host/advance_reveal', (data: { code: string; playerToken: string }) => {
       try {
         const { code, playerToken } = data;
         const session = gameStore.getSession(code);
-        
+
         if (!session) {
           socket.emit('error', { code: 404, message: 'Session not found' });
           return;
         }
 
         const playerId = gameStore.getPlayerIdFromToken(code, playerToken);
-        if (!playerId || playerId !== session.state.hostPlayerId) {
-          socket.emit('error', { code: 403, message: 'Only host can skip turns' });
+        if (!playerId) {
+          socket.emit('error', { code: 401, message: 'Invalid token' });
           return;
         }
 
-        if (session.state.phase === 'round_play' && session.state.round) {
-          const currentPlayer = session.state.players[session.state.round.currentTurnIndex];
-          gameEngine.confirmSpoken(code, currentPlayer.id);
+        // If in selection phase, start reveal
+        if (session.state.phase === 'selection') {
+          gameEngine.advanceToReveal(code, playerId);
         }
-        
+        // If in reveal phase, go to next reveal
+        else if (session.state.phase === 'reveal') {
+          gameEngine.nextReveal(code, playerId);
+        }
+
       } catch (error) {
-        console.error('Error skipping player:', error);
+        console.error('Error advancing reveal:', error);
+        socket.emit('error', { code: 500, message: 'Internal server error' });
+      }
+    });
+
+    // Host navigates reveal backward
+    socket.on('ws/host/prev_reveal', (data: { code: string; playerToken: string }) => {
+      try {
+        const { code, playerToken } = data;
+        const playerId = gameStore.getPlayerIdFromToken(code, playerToken);
+
+        if (!playerId) {
+          socket.emit('error', { code: 401, message: 'Invalid token' });
+          return;
+        }
+
+        gameEngine.previousReveal(code, playerId);
+
+      } catch (error) {
+        console.error('Error going back in reveal:', error);
         socket.emit('error', { code: 500, message: 'Internal server error' });
       }
     });
@@ -214,34 +269,15 @@ export function setupSocketEvents(io: any) {
 
                     // Broadcast updated player list and state
                     io.to(code).emit('session/players_update', sessionData.state.players);
-                    io.to(code).emit('session/state', {
-                      ...sessionData.state,
-                      secretWord: null
-                    });
+                    io.to(code).emit('session/state', sessionData.state);
                   }
                 } else {
-                  // During game, just mark as disconnected (don't remove)
+                  // During game, just mark as disconnected (don't remove - allow rejoin)
                   player.isConnected = false;
                   gameStore.updateState(code, sessionData.state);
 
                   // Broadcast player disconnection
                   socket.to(code).emit('session/players_update', sessionData.state.players);
-
-                  // Handle disconnection during active turn
-                  if (sessionData.state.phase === 'round_play' &&
-                      sessionData.state.round &&
-                      sessionData.state.players[sessionData.state.round.currentTurnIndex].id === playerId) {
-
-                    // Start 30s grace timer
-                    const graceTimer = setTimeout(() => {
-                      // Auto-skip if still disconnected
-                      if (!gameStore.isPlayerConnected(code, playerId)) {
-                        gameEngine.confirmSpoken(code, playerId);
-                      }
-                    }, 30000);
-
-                    sessionData.timers.disconnectGrace?.set(playerId, graceTimer);
-                  }
                 }
               }
             }

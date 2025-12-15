@@ -9,7 +9,7 @@ import {
   updateSeatingSchema,
   kickPlayerSchema,
   updateEmojiSchema,
-  updateGameModeSchema
+  updateSettingsSchema
 } from './schemas';
 
 export async function sessionRoutes(fastify: FastifyInstance) {
@@ -19,7 +19,7 @@ export async function sessionRoutes(fastify: FastifyInstance) {
     if (authHeader && authHeader.startsWith('Bearer ')) {
       const token = authHeader.substring(7);
       const sessionCode = (request.params as any)?.code as string | undefined;
-      
+
       if (sessionCode) {
         const playerId = gameStore.getPlayerIdFromToken(sessionCode, token);
         if (playerId) {
@@ -39,7 +39,7 @@ export async function sessionRoutes(fastify: FastifyInstance) {
       return { error: 'Invalid request data', details: validation.error.issues };
     }
 
-    const { name, settings = {}, category, gameMode = 'word' } = validation.data;
+    const { name, settings = {} } = validation.data;
 
     const sessionCode = generateSessionCode(gameStore.getAllActiveCodes());
     const playerId = generatePlayerId();
@@ -47,11 +47,8 @@ export async function sessionRoutes(fastify: FastifyInstance) {
     const emoji = assignEmoji(new Set());
 
     const defaultSettings = {
-      voteSeconds: 120,
-      whiteGuessSeconds: 30,
-      maxRounds: null,
-      allowLateJoin: false,
-      recordClues: false,
+      environment: 'virtual' as const,
+      teamMode: 'solo' as const,
       ...settings
     };
 
@@ -59,9 +56,7 @@ export async function sessionRoutes(fastify: FastifyInstance) {
       id: playerId,
       name,
       emoji,
-      isWhite: false,
       isConnected: false,
-      isEliminated: false,
       isReady: false
     };
 
@@ -71,17 +66,11 @@ export async function sessionRoutes(fastify: FastifyInstance) {
       createdAt: Date.now(),
       phase: 'lobby',
       players: [player],
-      gameMode: gameMode as 'word' | 'places_roles',
-      secretWordCategory: category,
-      secretWord: null,
-      secretPlace: null,
-      playerRoles: null,
-      whitePlayerId: null,
-      round: null,
-      vote: null,
-      whiteGuess: null,
-      scoreboard: null,
-      settings: defaultSettings
+      settings: defaultSettings,
+      tasks: [],
+      selections: [],
+      currentRevealIndex: null,
+      scoreboard: null
     };
 
     const session = gameStore.createSession(sessionState);
@@ -116,21 +105,15 @@ export async function sessionRoutes(fastify: FastifyInstance) {
     }
 
     // Check if a player with this name already exists (reconnection scenario)
-    // This check must happen BEFORE the "game started" check to allow rejoins
     const existingPlayer = session.state.players.find(p => p.name === name);
     if (existingPlayer) {
-      // Check actual socket connections, not just isConnected flag (handles race conditions)
+      // Check actual socket connections
       const hasActiveSockets = gameStore.isPlayerConnected(code, existingPlayer.id);
-
-      console.log(`Rejoin attempt for "${name}" - Player ID: ${existingPlayer.id}, hasActiveSockets: ${hasActiveSockets}, isConnected flag: ${existingPlayer.isConnected}`);
 
       if (!hasActiveSockets) {
         // Player exists but has no active sockets - allow them to rejoin with a new token
-        // This works even if the game has already started (reconnection)
         const newToken = generatePlayerToken();
         gameStore.addPlayerToken(code, newToken, existingPlayer.id);
-
-        console.log(`Allowing rejoin for "${name}" with new token`);
 
         const response: JoinSessionResponse = {
           playerToken: newToken,
@@ -140,14 +123,13 @@ export async function sessionRoutes(fastify: FastifyInstance) {
         return response;
       }
 
-      // Player with same name has active connections - reject (prevent duplicates)
-      console.log(`Rejecting rejoin for "${name}" - still has active sockets`);
+      // Player with same name has active connections - reject
       reply.status(409);
       return { error: 'A player with this name is already in the game' };
     }
 
     // For NEW players (not reconnecting), check if game has started
-    if (session.state.phase !== 'lobby' && !session.state.settings.allowLateJoin) {
+    if (session.state.phase !== 'lobby') {
       reply.status(409);
       return { error: 'Game has already started' };
     }
@@ -161,9 +143,7 @@ export async function sessionRoutes(fastify: FastifyInstance) {
       id: playerId,
       name,
       emoji,
-      isWhite: false,
       isConnected: false,
-      isEliminated: false,
       isReady: false
     };
 
@@ -184,26 +164,20 @@ export async function sessionRoutes(fastify: FastifyInstance) {
   fastify.get('/sessions/:code', async (request: any, reply: any) => {
     const { code } = request.params;
     const session = gameStore.getSession(code);
-    
+
     if (!session) {
       reply.status(404);
       return { error: 'Session not found' };
     }
 
-    // Return sanitized state (no secret word)
-    const sanitizedState = {
-      ...session.state,
-      secretWord: null
-    };
-
-    return sanitizedState;
+    return session.state;
   });
 
   // Start game (host only)
   fastify.post('/sessions/:code/start', async (request: any, reply: any) => {
     const { code } = request.params;
     const session = gameStore.getSession(code);
-    
+
     if (!session) {
       reply.status(404);
       return { error: 'Session not found' };
@@ -219,12 +193,12 @@ export async function sessionRoutes(fastify: FastifyInstance) {
       return { error: 'Game has already started' };
     }
 
-    if (session.state.players.length < 4) {
+    if (session.state.players.length < 3) {
       reply.status(409);
-      return { error: 'Need at least 4 players to start' };
+      return { error: 'Need at least 3 players to start' };
     }
 
-    // Check if all non-host players are ready (host doesn't need to be ready)
+    // Check if all non-host players are ready
     const notReadyPlayers = session.state.players.filter(
       p => p.id !== session.state.hostPlayerId && !p.isReady
     );
@@ -249,11 +223,11 @@ export async function sessionRoutes(fastify: FastifyInstance) {
       reply.status(400);
       return { error: 'Invalid request data', details: validation.error.issues };
     }
-    
+
     const { code } = request.params;
     const { playerIds } = validation.data;
     const session = gameStore.getSession(code);
-    
+
     if (!session) {
       reply.status(404);
       return { error: 'Session not found' };
@@ -272,8 +246,8 @@ export async function sessionRoutes(fastify: FastifyInstance) {
     // Validate that all current players are included
     const currentPlayerIds = new Set(session.state.players.map(p => p.id));
     const newPlayerIds = new Set(playerIds);
-    
-    if (currentPlayerIds.size !== newPlayerIds.size || 
+
+    if (currentPlayerIds.size !== newPlayerIds.size ||
         !playerIds.every((id: string) => currentPlayerIds.has(id))) {
       reply.status(400);
       return { error: 'Invalid player arrangement' };
@@ -282,13 +256,13 @@ export async function sessionRoutes(fastify: FastifyInstance) {
     // Reorder players
     const playerMap = new Map(session.state.players.map(p => [p.id, p]));
     session.state.players = playerIds.map((id: string) => playerMap.get(id)!);
-    
+
     gameStore.updateState(code, session.state);
 
     return { ok: true };
   });
 
-  // Restart game (host only) - Play Again
+  // Restart game (host only)
   fastify.post('/sessions/:code/restart', async (request: any, reply: any) => {
     const { code } = request.params;
     const session = gameStore.getSession(code);
@@ -324,11 +298,11 @@ export async function sessionRoutes(fastify: FastifyInstance) {
       reply.status(400);
       return { error: 'Invalid request data', details: validation.error.issues };
     }
-    
+
     const { code } = request.params;
     const { playerId: targetPlayerId } = validation.data;
     const session = gameStore.getSession(code);
-    
+
     if (!session) {
       reply.status(404);
       return { error: 'Session not found' };
@@ -447,17 +421,17 @@ export async function sessionRoutes(fastify: FastifyInstance) {
     return { ok: true, isReady: player.isReady };
   });
 
-  // Update game mode (host only)
-  fastify.post('/sessions/:code/gamemode', async (request: any, reply: any) => {
+  // Update game settings (host only)
+  fastify.post('/sessions/:code/settings', async (request: any, reply: any) => {
     // Validate request body
-    const validation = updateGameModeSchema.safeParse(request.body);
+    const validation = updateSettingsSchema.safeParse(request.body);
     if (!validation.success) {
       reply.status(400);
       return { error: 'Invalid request data', details: validation.error.issues };
     }
 
     const { code } = request.params;
-    const { gameMode } = validation.data;
+    const { environment, teamMode } = validation.data;
     const session = gameStore.getSession(code);
 
     if (!session) {
@@ -467,26 +441,23 @@ export async function sessionRoutes(fastify: FastifyInstance) {
 
     if (!request.playerId || request.playerId !== session.state.hostPlayerId) {
       reply.status(403);
-      return { error: 'Only the host can change the game mode' };
+      return { error: 'Only the host can change settings' };
     }
 
     if (session.state.phase !== 'lobby') {
       reply.status(409);
-      return { error: 'Cannot change game mode after game starts' };
+      return { error: 'Cannot change settings after game starts' };
     }
 
-    // Update game mode
-    session.state.gameMode = gameMode;
+    // Update settings
+    if (environment) session.state.settings.environment = environment;
+    if (teamMode) session.state.settings.teamMode = teamMode;
+
     gameStore.updateState(code, session.state);
 
     // Broadcast update to all players
-    fastify.io.to(code).emit('session/state', {
-      ...session.state,
-      secretWord: null,
-      secretPlace: null,
-      playerRoles: null
-    });
+    fastify.io.to(code).emit('session/state', session.state);
 
-    return { ok: true, gameMode };
+    return { ok: true, settings: session.state.settings };
   });
 }

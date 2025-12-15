@@ -3,8 +3,7 @@ import {
   CreateSessionResponse,
   JoinSessionRequest,
   JoinSessionResponse,
-  SessionState,
-  GameMode
+  SessionState
 } from '@/types'
 
 const API_BASE = import.meta.env.VITE_API_URL || '/api'
@@ -146,16 +145,20 @@ class ApiClient {
     return response.json()
   }
 
-  async updateGameMode(code: string, token: string, gameMode: GameMode): Promise<{ gameMode: GameMode }> {
-    const response = await fetch(`${API_BASE}/sessions/${code}/gamemode`, {
+  async updateSettings(
+    code: string,
+    token: string,
+    settings: { environment?: 'virtual' | 'outdoors'; teamMode?: 'solo' | 'paired' }
+  ): Promise<{ settings: { environment: 'virtual' | 'outdoors'; teamMode: 'solo' | 'paired' } }> {
+    const response = await fetch(`${API_BASE}/sessions/${code}/settings`, {
       method: 'POST',
       headers: this.getAuthHeaders(token),
-      body: JSON.stringify({ gameMode }),
+      body: JSON.stringify(settings),
     })
 
     if (!response.ok) {
       const error = await response.json()
-      throw new Error(error.message || error.error || 'Failed to update game mode')
+      throw new Error(error.message || error.error || 'Failed to update settings')
     }
 
     return response.json()

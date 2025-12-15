@@ -1,5 +1,5 @@
 import { create } from 'zustand'
-import { SessionState, PlayerId, PrivateRole, GameEndResult } from '@/types'
+import { SessionState, PlayerId, PrivateTask, GameEndResult } from '@/types'
 import { socketManager } from './socket'
 import { toast } from './use-toast'
 
@@ -53,70 +53,65 @@ export function getStoredSession(): {
   }
 }
 
+export interface RevealData {
+  index: number
+  total: number
+  playerIds: PlayerId[]
+  taskText: string
+  trickCount: number
+  trickedPlayerIds: PlayerId[]
+}
+
 interface SessionStore {
   // State
   session: SessionState | null
   gameResult: GameEndResult | null
+  reveals: RevealData[]
   me: {
     playerId: PlayerId | null
     token: string | null
-    role: PrivateRole | null
+    task: PrivateTask | null
     name: string | null
     emoji: string | null
   }
   isConnected: boolean
-  elimination: {
-    isVisible: boolean
-    playerName: string
-    playerEmoji: string
-    wasWhite: boolean
-  } | null
-  votingResult: {
-    isVisible: boolean
-    accusedPlayerId: string | null
-    accusedPlayerName: string
-    accusedPlayerEmoji: string
-    isTie: boolean
-    wasWhite: boolean
-  } | null
-  
+
   // Actions
   setSession: (session: SessionState) => void
   setGameResult: (result: GameEndResult) => void
+  addReveal: (reveal: RevealData) => void
   setMe: (me: Partial<SessionStore['me']>) => void
-  setRole: (role: PrivateRole) => void
+  setTask: (task: PrivateTask) => void
   setConnected: (connected: boolean) => void
-  showElimination: (playerName: string, playerEmoji: string, wasWhite: boolean) => void
-  hideElimination: () => void
-  showVotingResult: (accusedPlayerId: string | null, accusedPlayerName: string, accusedPlayerEmoji: string, isTie: boolean, wasWhite: boolean) => void
-  hideVotingResult: () => void
   connect: (code: string, token: string) => void
   disconnect: () => void
-  confirmSpoken: () => void
-  castVote: (targetPlayerId: PlayerId | null) => void
-  submitWhiteGuess: (guess: string) => void
-  skipPlayer: () => void
+  submitTricks: (trickedPlayerIds: PlayerId[]) => void
+  advanceReveal: () => void
+  recallPlayers: () => void
   reset: () => void
 }
 
 export const useSessionStore = create<SessionStore>((set, get) => ({
   session: null,
   gameResult: null,
+  reveals: [],
   me: {
     playerId: null,
     token: null,
-    role: null,
+    task: null,
     name: null,
     emoji: null,
   },
   isConnected: false,
-  elimination: null,
-  votingResult: null,
 
   setSession: (session) => set({ session }),
-  
+
   setGameResult: (result) => set({ gameResult: result }),
-  
+
+  addReveal: (reveal) => set((state) => ({
+    reveals: [...state.reveals.filter(r => r.index !== reveal.index), reveal].sort((a, b) => a.index - b.index)
+  })),
+
   setMe: (me) => set((state) => {
     const newMe = { ...state.me, ...me }
     // Update localStorage with latest session data
@@ -137,36 +132,12 @@ export const useSessionStore = create<SessionStore>((set, get) => ({
     }
     return { me: newMe }
   }),
-  
-  setRole: (role) => set((state) => ({
-    me: { ...state.me, role }
+
+  setTask: (task) => set((state) => ({
+    me: { ...state.me, task }
   })),
-  
+
   setConnected: (connected) => set({ isConnected: connected }),
-  
-  showElimination: (playerName, playerEmoji, wasWhite) => set({ 
-    elimination: { 
-      isVisible: true, 
-      playerName, 
-      playerEmoji, 
-      wasWhite 
-    } 
-  }),
-  
-  hideElimination: () => set({ elimination: null }),
-  
-  showVotingResult: (accusedPlayerId, accusedPlayerName, accusedPlayerEmoji, isTie, wasWhite) => set({ 
-    votingResult: { 
-      isVisible: true, 
-      accusedPlayerId,
-      accusedPlayerName, 
-      accusedPlayerEmoji, 
-      isTie,
-      wasWhite 
-    } 
-  }),
-  
-  hideVotingResult: () => set({ votingResult: null }),
 
   connect: (code, token) => {
     const socket = socketManager.connect()
@@ -180,124 +151,82 @@ export const useSessionStore = create<SessionStore>((set, get) => ({
 
     socketManager.markListenersSetup()
 
+    // Session state updates
     socket.on('session/state', (state: SessionState) => {
       get().setSession(state)
     })
-    
+
     socket.on('session/players_update', (players) => {
       const currentSession = get().session
       if (currentSession) {
         get().setSession({ ...currentSession, players })
       }
     })
-    
-    socket.on('game/dealt_private', (role: PrivateRole) => {
-      get().setRole(role)
-    })
-    
-    socket.on('voting/ended', (data: { accusedPlayerId: string | null; isTie: boolean }) => {
-      const currentSession = get().session
-      if (!currentSession) return
-      
-      // Find the accused player's details
-      const accusedPlayer = data.accusedPlayerId 
-        ? currentSession.players.find(p => p.id === data.accusedPlayerId)
-        : null
-      
-      // Determine if the accused was White
-      const wasWhite = accusedPlayer && currentSession.whitePlayerId === data.accusedPlayerId
-      
-      // Show voting result animation for ties or White catches
-      if (data.isTie || !data.accusedPlayerId || wasWhite) {
-        get().showVotingResult(
-          data.accusedPlayerId,
-          accusedPlayer?.name || '',
-          accusedPlayer?.emoji || '',
-          data.isTie,
-          !!wasWhite
-        )
-      }
-      // Note: Regular eliminations will be handled by the existing player/eliminated event
-    })
-    
-    socket.on('player/eliminated', (data: { playerId: string; wasWhite: boolean; playerName: string }) => {
-      // Find the eliminated player's emoji
-      const currentSession = get().session
-      const eliminatedPlayer = currentSession?.players.find(p => p.id === data.playerId)
-      
-      if (eliminatedPlayer) {
-        // Show the full-screen elimination animation
-        get().showElimination(data.playerName, eliminatedPlayer.emoji, data.wasWhite)
-      }
-      
-      // Still show toast as backup
+
+    // Task assignment event
+    socket.on('game/task_assigned', (privateTask: PrivateTask) => {
+      get().setTask(privateTask)
       toast({
-        title: `${data.playerName} eliminated!`,
-        description: data.wasWhite ? `${data.playerName} was Mr/Ms White!` : `${data.playerName} was innocent.`,
-        variant: data.wasWhite ? 'destructive' : 'default'
+        title: 'Secret Task Assigned!',
+        description: 'Click to reveal your task'
       })
     })
-    
+
+    // Action phase started
+    socket.on('game/action_started', () => {
+      const currentSession = get().session
+      if (currentSession) {
+        get().setSession({
+          ...currentSession,
+          phase: 'action_phase'
+        })
+      }
+      toast({
+        title: 'Action Phase Started!',
+        description: 'Go complete your task! Return when ready.'
+      })
+    })
+
+    // Reveal phase updates
+    socket.on('game/reveal_update', (data: { currentRevealIndex: number | null }) => {
+      const currentSession = get().session
+      if (currentSession) {
+        get().setSession({
+          ...currentSession,
+          currentRevealIndex: data.currentRevealIndex
+        })
+      }
+    })
+
+    // Individual reveal data
+    socket.on('reveal/show', (reveal: RevealData) => {
+      get().addReveal(reveal)
+    })
+
+    // Game ended
     socket.on('game/ended', (result: GameEndResult) => {
       get().setGameResult(result)
-      const amIWhite = get().me.playerId === result.whitePlayerId
-      const didIWin = (amIWhite && result.winner === 'white') || (!amIWhite && result.winner === 'others')
-      
+      const didIWin = result.winner.playerIds.includes(get().me.playerId || '')
+
       toast({
-        title: didIWin ? 'You won! 🎉' : 'You lost!',
-        description: result.winner === 'white' 
-          ? 'Mr/Ms White guessed correctly!' 
-          : 'The word bearers found Mr/Ms White!',
+        title: didIWin ? 'You won! 🎉' : 'Game Over!',
+        description: didIWin
+          ? `You tricked the most people with ${result.winner.trickCount} tricks!`
+          : 'Better luck next time!',
         variant: didIWin ? 'default' : 'destructive'
       })
     })
-    
-    socket.on('white/guess_started', (data: { guessEndsAt: number }) => {
-      // The White player has started their guess phase
-      const currentSession = get().session
-      if (currentSession) {
-        get().setSession({ 
-          ...currentSession, 
-          phase: 'white_guess',
-          whiteGuess: {
-            guessEndsAt: data.guessEndsAt,
-            guess: null
-          }
-        })
-      }
-    })
-    
-    socket.on('white/guess_pending', (data: { guessEndsAt: number }) => {
-      // Others are waiting for White's guess
-      const currentSession = get().session
-      if (currentSession) {
-        get().setSession({ 
-          ...currentSession, 
-          phase: 'white_guess',
-          whiteGuess: {
-            guessEndsAt: data.guessEndsAt,
-            guess: null
-          }
-        })
-      }
-    })
-    
-    socket.on('white/guess_result', (data: { isCorrect: boolean }) => {
-      toast({
-        title: data.isCorrect ? 'White guessed correctly!' : 'White guessed wrong!',
-        description: data.isCorrect ? 'Mr/Ms White wins!' : 'The word bearers win!',
-        variant: data.isCorrect ? 'destructive' : 'default'
-      })
-    })
-    
+
+    // Connection events
     socket.on('connect', () => {
       get().setConnected(true)
     })
-    
+
     socket.on('disconnect', () => {
       get().setConnected(false)
     })
-    
+
+    // Error handling
     socket.on('error', (error: { code: number; message: string }) => {
       console.error('Socket error:', error)
 
@@ -311,7 +240,7 @@ export const useSessionStore = create<SessionStore>((set, get) => ({
         window.location.href = '/'
       }
     })
-    
+
     socketManager.joinSession(code, token)
   },
 
@@ -320,49 +249,50 @@ export const useSessionStore = create<SessionStore>((set, get) => ({
     set({ isConnected: false })
   },
 
-  confirmSpoken: () => {
+  submitTricks: (trickedPlayerIds) => {
     const { session, me } = get()
     if (session && me.token) {
-      socketManager.confirmSpoken(session.code, me.token)
+      socketManager.submitTricks(session.code, me.token, trickedPlayerIds)
+      toast({
+        title: 'Tricks Submitted!',
+        description: 'Waiting for other players...'
+      })
     }
   },
 
-  castVote: (targetPlayerId) => {
+  advanceReveal: () => {
     const { session, me } = get()
     if (session && me.token) {
-      socketManager.castVote(session.code, me.token, targetPlayerId)
+      socketManager.advanceReveal(session.code, me.token)
     }
   },
 
-  submitWhiteGuess: (guess) => {
+  recallPlayers: () => {
     const { session, me } = get()
     if (session && me.token) {
-      socketManager.submitWhiteGuess(session.code, me.token, guess)
-    }
-  },
-
-  skipPlayer: () => {
-    const { session, me } = get()
-    if (session && me.token) {
-      socketManager.skipPlayer(session.code, me.token)
+      socketManager.recallPlayers(session.code, me.token)
+      toast({
+        title: 'Players Recalled!',
+        description: 'Transitioning to selection phase...'
+      })
     }
   },
 
   reset: () => {
+    socketManager.disconnect()
     localStorage.removeItem('spyhunt_session')
     set({
       session: null,
       gameResult: null,
+      reveals: [],
       me: {
         playerId: null,
         token: null,
-        role: null,
+        task: null,
         name: null,
         emoji: null,
       },
       isConnected: false,
-      elimination: null,
-      votingResult: null,
     })
   },
 }))

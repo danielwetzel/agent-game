@@ -1,0 +1,212 @@
+[
+  {
+    "id": "t1",
+    "text": "Get someone to explain any concept to you.",
+    "difficulty": 1,
+    "environment": "any"
+  },
+  {
+    "id": "t2",
+    "text": "Get someone to mute / unmute themselves.",
+    "difficulty": 2,
+    "environment": "virtual"
+  },
+  {
+    "id": "t3",
+    "text": "Get someone to hold your drink or object for you.",
+    "difficulty": 1,
+    "environment": "outdoors"
+  },
+  {
+    "id": "t4",
+    "text": "Get someone to comment on your internet connection.",
+    "difficulty": 2,
+    "environment": "virtual"
+  },
+  {
+    "id": "t5",
+    "text": "Get someone to high-five, hug, or shake your hand.",
+    "difficulty": 3,
+    "environment": "outdoors"
+  },
+  {
+    "id": "t6",
+    "text": "Get someone to show something specific on their camera (pet, plant, etc).",
+    "difficulty": 2,
+    "environment": "virtual"
+  },
+  {
+    "id": "t7",
+    "text": "Get someone to fix your collar or point out something on your clothes.",
+    "difficulty": 3,
+    "environment": "outdoors"
+  },
+  {
+    "id": "t8",
+    "text": "Get someone to explain the rules of the game to you.",
+    "difficulty": 1,
+    "environment": "any"
+  },
+  {
+    "id": "t9",
+    "text": "Get someone to say 'You're on mute' to you (even if you aren't).",
+    "difficulty": 2,
+    "environment": "virtual"
+  },
+  {
+    "id": "t10",
+    "text": "Get someone to physically leave their chair/frame and come back.",
+    "difficulty": 2,
+    "environment": "virtual"
+  },
+  {
+    "id": "t11",
+    "text": "Get someone to change their virtual background or video filter.",
+    "difficulty": 3,
+    "environment": "virtual"
+  },
+  {
+    "id": "t12",
+    "text": "Get someone to wave at the camera.",
+    "difficulty": 1,
+    "environment": "virtual"
+  },
+  {
+    "id": "t13",
+    "text": "Get someone to comment on a smell (real or invented).",
+    "difficulty": 2,
+    "environment": "outdoors"
+  },
+  {
+    "id": "t14",
+    "text": "Get someone to follow you to a different physical location (e.g., 'Come look at this').",
+    "difficulty": 3,
+    "environment": "outdoors"
+  },
+  {
+    "id": "t15",
+    "text": "Get someone to propose a toast or 'cheers' with you.",
+    "difficulty": 2,
+    "environment": "outdoors"
+  },
+  {
+    "id": "t16",
+    "text": "Get someone to pick up something you 'accidentally' dropped.",
+    "difficulty": 2,
+    "environment": "outdoors"
+  },
+  {
+    "id": "t17",
+    "text": "Get someone to sing or hum a few lines of a song.",
+    "difficulty": 3,
+    "environment": "any"
+  },
+  {
+    "id": "t18",
+    "text": "Get someone to correct a deliberate mistake you made in a story.",
+    "difficulty": 2,
+    "environment": "any"
+  },
+  {
+    "id": "t19",
+    "text": "Get someone to say the word 'Awkward'.",
+    "difficulty": 3,
+    "environment": "any"
+  },
+  {
+    "id": "t20",
+    "text": "Get someone to guess your age or height.",
+    "difficulty": 1,
+    "environment": "any"
+  },
+  {
+    "id": "t21",
+    "text": "Get someone to give you a nickname.",
+    "difficulty": 2,
+    "environment": "any"
+  },
+  {
+    "id": "t22",
+    "text": "Get someone to tell you a piece of gossip or a secret.",
+    "difficulty": 3,
+    "environment": "any"
+  },
+  {
+    "id": "t23",
+    "text": "Get someone to type a specific emoji in the chat.",
+    "difficulty": 1,
+    "environment": "virtual"
+  },
+  {
+    "id": "t24",
+    "text": "Get someone to comment on your shoes.",
+    "difficulty": 3,
+    "environment": "outdoors"
+  },
+  {
+    "id": "t25",
+    "text": "Get someone to take a sip of their drink at the exact same time as you.",
+    "difficulty": 2,
+    "environment": "any"
+  },
+  {
+    "id": "t26",
+    "text": "Get someone to whisper to you.",
+    "difficulty": 2,
+    "environment": "outdoors"
+  },
+  {
+    "id": "t27",
+    "text": "Get someone to recommend a movie or TV show to you.",
+    "difficulty": 1,
+    "environment": "any"
+  },
+  {
+    "id": "t28",
+    "text": "Get someone to adjust their camera angle.",
+    "difficulty": 2,
+    "environment": "virtual"
+  },
+  {
+    "id": "t29",
+    "text": "Get someone to take a photo of you.",
+    "difficulty": 2,
+    "environment": "outdoors"
+  },
+  {
+    "id": "t30",
+    "text": "Get someone to say 'I don't know'.",
+    "difficulty": 1,
+    "environment": "any"
+  },
+  {
+    "id": "t31",
+    "text": "Get someone to ask 'Why?'",
+    "difficulty": 1,
+    "environment": "any"
+  },
+  {
+    "id": "t32",
+    "text": "Get someone to borrow your phone or charger.",
+    "difficulty": 2,
+    "environment": "outdoors"
+  },
+  {
+    "id": "t33",
+    "text": "Get someone to ask if you are okay.",
+    "difficulty": 3,
+    "environment": "any"
+  },
+  {
+    "id": "t34",
+    "text": "Get someone to compliment your hair.",
+    "difficulty": 3,
+    "environment": "outdoors"
+  },
+  {
+    "id": "t35",
+    "text": "Get someone to agree to a plan that you clearly made up (e.g., 'See you at the gala next week').",
+    "difficulty": 3,
+    "environment": "any"
+  }
+]

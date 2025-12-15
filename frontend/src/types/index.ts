@@ -1,46 +1,37 @@
 export type SessionCode = string;
 export type PlayerId = string;
-export type GameMode = "word" | "places_roles";
-
-export interface PlaceWithRoles {
-  place: string;
-  roles: string[];
-}
 
 export interface Player {
   id: PlayerId;
   name: string;
   emoji: string;
-  isWhite: boolean;
   isConnected: boolean;
-  isEliminated: boolean;
   isReady: boolean;
 }
 
 export type GamePhase =
   | "lobby"
-  | "dealing"
-  | "round_play"
-  | "voting"
-  | "white_guess"
-  | "resolution"
+  | "task_assignment"
+  | "action_phase"
+  | "selection"
+  | "reveal"
   | "ended";
 
-export interface RoundInfo {
-  roundNumber: number;
-  startingPlayerId: PlayerId;
-  currentTurnIndex: number;
-  turnsCompleted: number;
+export interface Task {
+  id: string;
+  text: string;
+  difficulty: number;
+  environment: 'virtual' | 'outdoors' | 'any';
 }
 
-export interface VoteState {
-  votingEndsAt: number;
-  votes: Record<PlayerId, PlayerId | null>;
+export interface PlayerTask {
+  taskId: string;
+  assignedTo: PlayerId[]; // Array to support paired mode
 }
 
-export interface WhiteGuessState {
-  guessEndsAt: number;
-  guess: string | null;
+export interface TrickedSelection {
+  playerId: PlayerId;
+  trickedPlayerIds: PlayerId[];
 }
 
 export interface SessionState {
@@ -49,37 +40,25 @@ export interface SessionState {
   createdAt: number;
   phase: GamePhase;
   players: Player[];
-  gameMode: GameMode;
-  secretWordCategory: string;
-  secretWord: string | null;
-  // For places_roles mode
-  secretPlace: string | null;
-  playerRoles: Record<PlayerId, string> | null;
-  whitePlayerId: PlayerId | null;
-  round: RoundInfo | null;
-  vote: VoteState | null;
-  whiteGuess: WhiteGuessState | null;
-  scoreboard: Scoreboard | null;
   settings: {
-    voteSeconds: number;
-    whiteGuessSeconds: number;
-    maxRounds: number | null;
-    allowLateJoin: boolean;
-    recordClues: boolean;
+    environment: 'virtual' | 'outdoors';
+    teamMode: 'solo' | 'paired';
   };
+  // Task assignment data
+  tasks: PlayerTask[];
+  // Selection phase data
+  selections: TrickedSelection[];
+  // Reveal phase data
+  currentRevealIndex: number | null;
+  scoreboard: Scoreboard | null;
 }
 
 export interface CreateSessionRequest {
   name: string;
   settings: {
-    voteSeconds?: number;
-    whiteGuessSeconds?: number;
-    maxRounds?: number | null;
-    allowLateJoin?: boolean;
-    recordClues?: boolean;
+    environment?: 'virtual' | 'outdoors';
+    teamMode?: 'solo' | 'paired';
   };
-  category: string;
-  gameMode?: GameMode;
 }
 
 export interface CreateSessionResponse {
@@ -99,33 +78,33 @@ export interface JoinSessionResponse {
   emoji: string;
 }
 
-export interface PrivateRole {
-  role: "white" | "word" | "place_role";
-  word?: string;
-  // For places_roles mode
-  place?: string;
-  playerRole?: string;
+export interface PrivateTask {
+  taskId: string;
+  taskText: string;
+  partnerId?: PlayerId; // If in paired mode
 }
 
 export interface GameEndResult {
-  whitePlayerId: PlayerId;
-  secretWord: string;
-  winner: "white" | "others";
-  whiteGuess?: string;
-  // For places_roles mode
-  secretPlace?: string;
-  playerRoles?: Record<PlayerId, string>;
+  winner: {
+    playerIds: PlayerId[];
+    trickCount: number;
+  };
+  allResults: Array<{
+    playerIds: PlayerId[];
+    taskText: string;
+    trickCount: number;
+    trickedPlayerIds: PlayerId[];
+  }>;
 }
 
 export interface PlayerScore {
-  playerName: string; // Track by name so scores persist across rejoins
+  playerName: string;
   gamesPlayed: number;
-  score: number; // Total score: White wins = +3, Word bearer wins = +1
-  whiteWins: number;
-  wordBearerWins: number;
+  score: number;
+  wins: number;
 }
 
 export interface Scoreboard {
-  scores: Record<string, PlayerScore>; // Keyed by player name
+  scores: Record<string, PlayerScore>;
   gamesPlayed: number;
 }

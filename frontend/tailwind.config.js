@@ -94,6 +94,35 @@ module.exports = {
         "fade-in": {
           "0%": { opacity: 0 },
           "100%": { opacity: 1 }
+        },
+        "shimmer": {
+          "0%": { transform: "translateX(-100%)" },
+          "100%": { transform: "translateX(100%)" }
+        },
+        "flip": {
+          "0%": { transform: "rotateY(0deg)" },
+          "100%": { transform: "rotateY(180deg)" }
+        },
+        "gradient": {
+          "0%, 100%": { backgroundPosition: "0% 50%" },
+          "50%": { backgroundPosition: "100% 50%" }
+        },
+        "scale-in": {
+          "0%": { transform: "scale(0)", opacity: 0 },
+          "100%": { transform: "scale(1)", opacity: 1 }
+        },
+        "scale-in-bounce": {
+          "0%": { transform: "scale(0)", opacity: 0 },
+          "60%": { transform: "scale(1.1)", opacity: 1 },
+          "100%": { transform: "scale(1)", opacity: 1 }
+        },
+        "float-up": {
+          "0%": { transform: "translateY(30px)", opacity: 0 },
+          "100%": { transform: "translateY(0)", opacity: 1 }
+        },
+        "count-up": {
+          "0%": { transform: "translateY(20px) scale(0.8)", opacity: 0 },
+          "100%": { transform: "translateY(0) scale(1)", opacity: 1 }
         }
       },
       animation: {
@@ -105,6 +134,13 @@ module.exports = {
         "slide-up": "slide-up 0.4s ease-out",
         "slide-in-right": "slide-in-right 0.3s ease-out",
         "fade-in": "fade-in 0.3s ease-out",
+        "shimmer": "shimmer 2s ease-in-out infinite",
+        "flip": "flip 0.3s ease-in-out",
+        "gradient": "gradient 3s ease infinite",
+        "scale-in": "scale-in 0.4s cubic-bezier(0.16, 1, 0.3, 1)",
+        "scale-in-bounce": "scale-in-bounce 0.5s cubic-bezier(0.34, 1.56, 0.64, 1)",
+        "float-up": "float-up 0.5s cubic-bezier(0.16, 1, 0.3, 1)",
+        "count-up": "count-up 0.6s cubic-bezier(0.16, 1, 0.3, 1)",
       },
     },
   },
