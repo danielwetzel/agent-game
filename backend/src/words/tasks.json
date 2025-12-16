@@ -1,19 +1,19 @@
 [
   {
     "id": "a01",
-    "text": "Get someone to say 'I don't know'.",
+    "text": "Get someone to say 'I don't know' (e.g., ask an obscure question).",
     "difficulty": 1,
     "environment": "any"
   },
   {
     "id": "a02",
-    "text": "Get someone to say 'Really?'.",
+    "text": "Get someone to say 'Really?' (e.g., tell a surprising fact).",
     "difficulty": 1,
     "environment": "any"
   },
   {
     "id": "a03",
-    "text": "Get someone to ask 'Why?'.",
+    "text": "Get someone to ask 'Why?' (e.g., make a random statement without explaining).",
     "difficulty": 1,
     "environment": "any"
   },
@@ -25,19 +25,19 @@
   },
   {
     "id": "a05",
-    "text": "Get someone to recommend a movie or TV show.",
+    "text": "Get someone to recommend a movie or TV show (e.g., 'What have you been watching lately?').",
     "difficulty": 1,
     "environment": "any"
   },
   {
     "id": "a06",
-    "text": "Get someone to recommend a restaurant or bar.",
+    "text": "Get someone to recommend a restaurant or bar (e.g., 'Know any good places around here?').",
     "difficulty": 1,
     "environment": "any"
   },
   {
     "id": "a07",
-    "text": "Get someone to repeat themselves.",
+    "text": "Get someone to repeat themselves (e.g., say 'Sorry, what was that?').",
     "difficulty": 1,
     "environment": "any"
   },
@@ -49,7 +49,7 @@
   },
   {
     "id": "a09",
-    "text": "Get someone to say 'No way'.",
+    "text": "Get someone to say 'No way' (e.g., tell an unbelievable story).",
     "difficulty": 2,
     "environment": "any"
   },
@@ -91,25 +91,25 @@
   },
   {
     "id": "a16",
-    "text": "Get someone to correct a deliberate mistake you made.",
+    "text": "Get someone to correct a deliberate mistake you made (e.g., wrong date, wrong name).",
     "difficulty": 2,
     "environment": "any"
   },
   {
     "id": "a17",
-    "text": "Get someone to confirm a fake fact.",
+    "text": "Get someone to confirm a fake fact (e.g., 'Is today the 24th?' → 'Yeah').",
     "difficulty": 2,
     "environment": "any"
   },
   {
     "id": "a18",
-    "text": "Get someone to finish a sentence you left hanging.",
+    "text": "Get someone to finish a sentence you left hanging (e.g., 'When in Rome...').",
     "difficulty": 3,
     "environment": "any"
   },
   {
     "id": "a19",
-    "text": "Get someone to mention the weekend.",
+    "text": "Get someone to mention the weekend (e.g., 'Got any plans coming up?').",
     "difficulty": 1,
     "environment": "any"
   },
@@ -121,79 +121,73 @@
   },
   {
     "id": "a21",
-    "text": "Get someone to sing or hum a few lines of a song.",
+    "text": "Get someone to sing or hum a few lines of a song (e.g., 'How does that song go again?').",
     "difficulty": 3,
     "environment": "any"
   },
   {
     "id": "a22",
-    "text": "Get someone to ask if you are okay.",
+    "text": "Get someone to ask if you are okay (e.g., sigh dramatically or look troubled).",
     "difficulty": 3,
     "environment": "any"
   },
   {
     "id": "a23",
-    "text": "Get someone to agree to a plan you clearly made up.",
+    "text": "Get someone to agree to a plan you clearly made up (e.g., 'See you at the gala next week!').",
     "difficulty": 3,
     "environment": "any"
   },
   {
     "id": "a24",
-    "text": "Get someone to take a sip of their drink at the same time as you.",
+    "text": "Get someone to take a sip of their drink at the same time as you (e.g., raise your glass and make eye contact).",
     "difficulty": 2,
     "environment": "any"
   },
   {
     "id": "a25",
-    "text": "Get someone to look confused.",
+    "text": "Get someone to look confused (e.g., say something nonsensical).",
     "difficulty": 2,
     "environment": "any"
   },
   {
     "id": "a26",
-    "text": "Get someone to yawn.",
+    "text": "Get someone to yawn (e.g., yawn visibly yourself).",
     "difficulty": 2,
     "environment": "any"
   },
   {
     "id": "a27",
-    "text": "Get someone to say 'Wait, what?'.",
+    "text": "Get someone to say 'Wait, what?' (e.g., say something confusing mid-conversation).",
     "difficulty": 1,
     "environment": "any"
   },
   {
     "id": "a28",
-    "text": "Get someone to stretch.",
+    "text": "Get someone to stretch (e.g., stretch yourself first).",
     "difficulty": 2,
     "environment": "any"
   },
   {
     "id": "v01",
-    "text": "Get someone to wave at the camera.",
-    "difficulty": 1,
-    "environment": "virtual"
-  },
-  {
-    "id": "v02",
-    "text": "Get someone to unmute themselves to answer you.",
+    "text": "Get someone to wave at the camera (e.g., wave goodbye as you 'leave').",
     "difficulty": 1,
     "environment": "virtual"
   },
   {
     "id": "v03",
-    "text": "Get someone to mute themselves after speaking.",
+    "text": "Get someone to mute themselves.",
     "difficulty": 1,
     "environment": "virtual"
   },
   {
     "id": "v04",
-    "text": "Get someone to take a sip of their drink on camera.",
+    "text": "Get someone to take a sip of their drink on camera (e.g., take a sip yourself and wait).",
     "difficulty": 1,
     "environment": "virtual"
   },
   {
     "id": "v05",
-    "text": "Get someone to lean closer to their screen.",
+    "text": "Get someone to lean closer to their screen (e.g., show something small on camera).",
     "difficulty": 1,
     "environment": "virtual"
   },
@@ -225,12 +219,6 @@
     "id": "v10",
     "text": "Get someone to type an emoji in the chat.",
     "difficulty": 1,
-    "environment": "virtual"
-  },
-  {
-    "id": "v11",
-    "text": "Get someone to type 'LOL' or 'Hahaha' in the chat.",
-    "difficulty": 2,
     "environment": "virtual"
   },
   {
@@ -271,19 +259,19 @@
   },
   {
     "id": "v18",
-    "text": "Get someone to look behind them.",
+    "text": "Get someone to look behind them (e.g., mention something on their camera).",
     "difficulty": 2,
     "environment": "virtual"
   },
   {
     "id": "v19",
-    "text": "Get someone to physically leave their chair and come back.",
+    "text": "Get someone to physically leave their chair and come back (e.g., ask them to grab something).",
     "difficulty": 2,
     "environment": "virtual"
   },
   {
     "id": "v20",
-    "text": "Get someone to comment on your internet connection.",
+    "text": "Get someone to comment on your internet connection (e.g., freeze briefly or glitch your audio).",
     "difficulty": 2,
     "environment": "virtual"
   },
@@ -295,7 +283,7 @@
   },
   {
     "id": "v22",
-    "text": "Get someone to say 'You're on mute'.",
+    "text": "Get someone to say 'You're on mute' (e.g., mouth words silently with enthusiasm).",
     "difficulty": 3,
     "environment": "virtual"
   },
@@ -319,7 +307,7 @@
   },
   {
     "id": "v26",
-    "text": "Get someone to ask if you are frozen.",
+    "text": "Get someone to ask if you are frozen (e.g., freeze completely for 10 seconds).",
     "difficulty": 3,
     "environment": "virtual"
   },
@@ -427,19 +415,19 @@
   },
   {
     "id": "o17",
-    "text": "Get someone to comment on the temperature.",
+    "text": "Get someone to comment on the temperature (e.g., shiver or fan yourself).",
     "difficulty": 1,
     "environment": "outdoors"
   },
   {
     "id": "o18",
-    "text": "Get someone to comment on a smell.",
+    "text": "Get someone to comment on a smell (e.g., sniff and say 'Do you smell that?').",
     "difficulty": 2,
     "environment": "outdoors"
   },
   {
     "id": "o19",
-    "text": "Get someone to whisper to you.",
+    "text": "Get someone to whisper to you (e.g., start whispering yourself mid-sentence).",
     "difficulty": 2,
     "environment": "outdoors"
   },
@@ -463,7 +451,7 @@
   },
   {
     "id": "o23",
-    "text": "Get someone to follow you to a different location.",
+    "text": "Get someone to follow you to a different location (e.g., 'Come look at this!').",
     "difficulty": 3,
     "environment": "outdoors"
   },
@@ -475,31 +463,25 @@
   },
   {
     "id": "a29",
-    "text": "Get someone to say 'Bless you'.",
+    "text": "Get someone to say 'Bless you' (e.g., fake a sneeze).",
     "difficulty": 1,
     "environment": "any"
   },
   {
     "id": "a30",
-    "text": "Get someone to check their own watch or phone for the time.",
+    "text": "Get someone to check their own watch or phone for the time (e.g., 'Is it really that late?').",
     "difficulty": 1,
     "environment": "any"
   },
   {
     "id": "a31",
-    "text": "Get someone to interrupt you.",
+    "text": "Get someone to interrupt you (e.g., pause awkwardly mid-sentence).",
     "difficulty": 2,
     "environment": "any"
   },
   {
     "id": "v28",
-    "text": "Get someone to check their own hair or video feed.",
-    "difficulty": 3,
-    "environment": "virtual"
-  },
-  {
-    "id": "v29",
-    "text": "Get someone to visibly cover their mouth.",
+    "text": "Get someone to visibly cover their mouth (e.g., tell something shocking or embarrassing).",
     "difficulty": 2,
     "environment": "virtual"
   },
@@ -511,19 +493,19 @@
   },
   {
     "id": "o26",
-    "text": "Get someone to take a step back.",
+    "text": "Get someone to take a step back (e.g., stand slightly too close).",
     "difficulty": 2,
     "environment": "outdoors"
   },
   {
     "id": "o27",
-    "text": "Get someone to look at the sky or ceiling.",
+    "text": "Get someone to look at the sky or ceiling (e.g., stop and look up yourself).",
     "difficulty": 1,
     "environment": "outdoors"
   },
   {
     "id": "o28",
-    "text": "Get someone to check their shoe or sole.",
+    "text": "Get someone to check their shoe or sole (e.g., stare at their feet with concern).",
     "difficulty": 2,
     "environment": "outdoors"
   }
