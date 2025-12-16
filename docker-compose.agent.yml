@@ -1,0 +1,41 @@
+version: '3.8'
+
+services:
+  agent-backend:
+    image: danielwetzel/agent-game-backend:latest
+    environment:
+      - NODE_ENV=production
+      - PORT=8081
+      - HOST=0.0.0.0
+      # Comma-separated list of allowed origins for CORS
+      - ALLOWED_ORIGINS=http://agent-frontend:80,http://agent-frontend,http://localhost:8635,https://agent.wetzel-homelab.de,http://192.168.178.111:8635,https://agent-game.d-wetzel.de
+    ports:
+      - "8081:8081"
+    networks:
+      - agent_net
+    deploy:
+      replicas: 1
+      restart_policy:
+        condition: any
+      update_config:
+        order: start-first
+
+  agent-frontend:
+    image: danielwetzel/agent-game-frontend:latest
+    depends_on:
+      - agent-backend
+    ports:
+      - "8635:80"
+    networks:
+      - agent_net
+    deploy:
+      replicas: 1
+      restart_policy:
+        condition: any
+      update_config:
+        order: start-first
+
+networks:
+  agent_net:
+    external: true
+    name: shared-bridge
