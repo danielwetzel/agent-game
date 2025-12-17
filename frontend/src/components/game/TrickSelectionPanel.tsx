@@ -10,59 +10,92 @@ interface TrickSelectionPanelProps {
   players: Player[]
   currentPlayerId: string
   selectedPlayerIds: string[]
+  partnerSelectedPlayerIds?: string[]
   onTogglePlayer: (playerId: string) => void
   onSubmit: () => void
   isSubmitted?: boolean
+  partnerHasSubmitted?: boolean
   disabled?: boolean
+  isPaired?: boolean
 }
 
 export function TrickSelectionPanel({
   players,
   currentPlayerId,
   selectedPlayerIds,
+  partnerSelectedPlayerIds = [],
   onTogglePlayer,
   onSubmit,
   isSubmitted = false,
-  disabled = false
+  partnerHasSubmitted = false,
+  disabled = false,
+  isPaired = false
 }: TrickSelectionPanelProps) {
   // Filter out the current player
   const selectablePlayers = players.filter(p => p.id !== currentPlayerId)
 
-  const selectedCount = selectedPlayerIds.length
+  // Combine selections - for display, show what both you and your partner selected
+  const combinedSelection = isPaired
+    ? [...new Set([...selectedPlayerIds, ...partnerSelectedPlayerIds])]
+    : selectedPlayerIds
+
+  const selectedCount = combinedSelection.length
   const hasSelection = selectedCount > 0
 
   return (
-    <Card className="game-card">
-      <CardHeader>
+    <Card className="overflow-hidden border-0 bg-white/[0.03] backdrop-blur-xl shadow-2xl">
+      <CardHeader className="border-b border-white/[0.05]">
         <div className="flex items-center justify-between">
-          <CardTitle className="text-xl flex items-center gap-2">
-            <Users className="h-5 w-5" />
-            Who Did You Trick?
+          <CardTitle className="text-xl flex items-center gap-2 text-slate-100">
+            <Users className="h-5 w-5 text-purple-400" />
+            Who Did {isPaired ? 'Your Team' : 'You'} Trick?
           </CardTitle>
           {hasSelection && !isSubmitted && (
-            <Badge className="bg-purple-500/20 text-purple-400 border-purple-500/30">
+            <Badge className="bg-purple-500/20 text-purple-300 border-purple-500/30 backdrop-blur-sm">
               {selectedCount} selected
             </Badge>
           )}
           {isSubmitted && (
-            <Badge className="bg-green-500/20 text-green-400 border-green-500/30">
-              Submitted
+            <Badge className="bg-purple-500/20 text-purple-300 border-purple-500/30 backdrop-blur-sm">
+              {partnerHasSubmitted ? 'Team Submitted' : 'Submitted'}
             </Badge>
           )}
         </div>
-        <p className="text-sm text-muted-foreground mt-1">
+        <p className="text-sm text-slate-400 mt-1">
           {isSubmitted
-            ? "Waiting for others to submit..."
-            : "Select all players you successfully completed your task on"
+            ? partnerHasSubmitted
+              ? "Your partner submitted for your team. Waiting for others..."
+              : "Waiting for others to submit..."
+            : isPaired
+              ? "Select all players you and your partner successfully tricked together"
+              : "Select all players you successfully completed your task on"
           }
         </p>
+        {isPaired && !isSubmitted && (
+          <p className="text-xs text-purple-400/80 mt-2">
+            Your partner's selections are shown with a pink ring. Either teammate can submit for both.
+          </p>
+        )}
       </CardHeader>
 
-      <CardContent className="space-y-4">
+      <CardContent className="space-y-4 p-6">
         {/* Player Grid */}
         <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
           {selectablePlayers.map((player) => {
-            const isSelected = selectedPlayerIds.includes(player.id)
+            const isSelectedByMe = selectedPlayerIds.includes(player.id)
+            const isSelectedByPartner = partnerSelectedPlayerIds.includes(player.id)
+
+            // Determine styling based on who selected
+            const getBorderClass = () => {
+              if (isSelectedByMe && isSelectedByPartner) {
+                return "border-purple-500/60 bg-purple-500/10 backdrop-blur-sm" // Both selected
+              } else if (isSelectedByMe) {
+                return "border-purple-500/60 bg-purple-500/10 backdrop-blur-sm" // I selected
+              } else if (isSelectedByPartner) {
+                return "border-pink-500/60 bg-pink-500/10 backdrop-blur-sm" // Partner selected
+              }
+              return "border-white/[0.08] bg-white/[0.02] hover:border-purple-500/40 hover:bg-purple-500/5 backdrop-blur-sm"
+            }
 
             return (
               <button
@@ -70,29 +103,41 @@ export function TrickSelectionPanel({
                 onClick={() => !disabled && !isSubmitted && onTogglePlayer(player.id)}
                 disabled={disabled || isSubmitted}
                 className={cn(
-                  "relative p-4 rounded-lg border-2 transition-all",
+                  "relative p-4 rounded-2xl border transition-all duration-200",
                   "flex flex-col items-center gap-2",
-                  isSelected
-                    ? "border-purple-500 bg-purple-500/10"
-                    : "border-muted/30 bg-muted/5 hover:border-purple-500/50",
+                  getBorderClass(),
                   (disabled || isSubmitted) && "opacity-50 cursor-not-allowed"
                 )}
               >
                 {/* Selection Indicator */}
                 <div className="absolute top-2 right-2">
-                  {isSelected ? (
+                  {isSelectedByMe && isSelectedByPartner ? (
                     <CheckCircle2 className="h-5 w-5 text-purple-400" />
+                  ) : isSelectedByMe ? (
+                    <CheckCircle2 className="h-5 w-5 text-purple-400" />
+                  ) : isSelectedByPartner ? (
+                    <CheckCircle2 className="h-5 w-5 text-pink-400" />
                   ) : (
-                    <Circle className="h-5 w-5 text-muted-foreground/30" />
+                    <Circle className="h-5 w-5 text-white/20" />
                   )}
                 </div>
 
+                {/* Partner indicator badge */}
+                {isPaired && isSelectedByPartner && !isSelectedByMe && (
+                  <div className="absolute top-2 left-2">
+                    <Badge className="text-[10px] px-1.5 py-0 bg-pink-500/20 text-pink-300 border-pink-500/30">
+                      Partner
+                    </Badge>
+                  </div>
+                )}
+
                 {/* Avatar */}
                 <Avatar className={cn(
-                  "h-12 w-12 transition-all",
-                  isSelected && "ring-2 ring-purple-500 ring-offset-2 ring-offset-background"
+                  "h-12 w-12 transition-all ring-2 ring-white/10",
+                  isSelectedByMe && "ring-purple-500 ring-offset-2 ring-offset-slate-900",
+                  !isSelectedByMe && isSelectedByPartner && "ring-pink-500 ring-offset-2 ring-offset-slate-900"
                 )}>
-                  <AvatarFallback className="text-2xl">
+                  <AvatarFallback className="text-2xl bg-slate-800/80">
                     {player.emoji}
                   </AvatarFallback>
                 </Avatar>
@@ -100,7 +145,7 @@ export function TrickSelectionPanel({
                 {/* Player Name */}
                 <span className={cn(
                   "text-sm font-medium text-center line-clamp-1",
-                  isSelected ? "text-purple-400" : "text-foreground"
+                  isSelectedByMe ? "text-purple-300" : isSelectedByPartner ? "text-pink-300" : "text-slate-200"
                 )}>
                   {player.name}
                 </span>
@@ -118,7 +163,7 @@ export function TrickSelectionPanel({
 
         {/* Empty State */}
         {selectablePlayers.length === 0 && (
-          <div className="text-center py-8 text-muted-foreground">
+          <div className="text-center py-8 text-slate-500">
             <p className="text-sm">No other players to select</p>
           </div>
         )}
@@ -131,22 +176,25 @@ export function TrickSelectionPanel({
               disabled={disabled}
               size="lg"
               className={cn(
-                "w-full",
+                "w-full font-semibold shadow-lg border-0 text-slate-100",
                 hasSelection
-                  ? "bg-purple-500 hover:bg-purple-600"
-                  : ""
+                  ? "bg-gradient-to-r from-violet-500 to-purple-600 hover:from-violet-600 hover:to-purple-700 shadow-purple-500/25"
+                  : "bg-slate-700/50 hover:bg-slate-700/70 text-slate-300"
               )}
             >
               <Send className="h-4 w-4 mr-2" />
               {hasSelection
-                ? `Submit (${selectedCount} player${selectedCount !== 1 ? 's' : ''})`
-                : "Submit (None Tricked)"
+                ? `Submit${isPaired ? ' for Team' : ''} (${selectedCount} player${selectedCount !== 1 ? 's' : ''})`
+                : `Submit${isPaired ? ' for Team' : ''} (None Tricked)`
               }
             </Button>
 
             {!hasSelection && (
-              <p className="text-xs text-muted-foreground text-center mt-2">
-                You can submit with no selections if you didn't complete your task
+              <p className="text-xs text-slate-500 text-center mt-2">
+                {isPaired
+                  ? "You can submit with no selections if your team didn't complete the task"
+                  : "You can submit with no selections if you didn't complete your task"
+                }
               </p>
             )}
           </div>
@@ -155,10 +203,15 @@ export function TrickSelectionPanel({
         {/* Submitted State Message */}
         {isSubmitted && (
           <div className="pt-4 text-center">
-            <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-green-500/10 border border-green-500/30">
-              <CheckCircle2 className="h-4 w-4 text-green-400" />
-              <span className="text-sm text-green-400">
-                Selections recorded
+            <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-purple-500/10 border border-purple-500/30 backdrop-blur-sm">
+              <CheckCircle2 className="h-4 w-4 text-purple-400" />
+              <span className="text-sm text-purple-300">
+                {isPaired
+                  ? partnerHasSubmitted
+                    ? "Team selections recorded by partner"
+                    : "Team selections recorded"
+                  : "Selections recorded"
+                }
               </span>
             </div>
           </div>

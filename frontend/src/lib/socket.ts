@@ -73,6 +73,11 @@ class SocketManager {
     this.socket.emit('ws/join_session', { code, playerToken: token })
   }
 
+  updateSelection(code: string, token: string, trickedPlayerIds: string[]) {
+    if (!this.socket) return
+    this.socket.emit('ws/update_selection', { code, playerToken: token, trickedPlayerIds })
+  }
+
   submitTricks(code: string, token: string, trickedPlayerIds: string[]) {
     if (!this.socket) return
     this.socket.emit('ws/submit_tricks', { code, playerToken: token, trickedPlayerIds })

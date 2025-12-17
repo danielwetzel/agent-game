@@ -60,7 +60,8 @@ export function setupSocketEvents(io: any) {
               socket.emit('game/task_assigned', {
                 taskId: task.id,
                 taskText: task.text,
-                partnerId
+                partnerId,
+                teamName: playerTask.teamName
               });
             }
           }
@@ -108,6 +109,25 @@ export function setupSocketEvents(io: any) {
 
       } catch (error) {
         console.error('Error advancing to selection:', error);
+        socket.emit('error', { code: 500, message: 'Internal server error' });
+      }
+    });
+
+    // Player updates their selection (real-time sync with partner)
+    socket.on('ws/update_selection', (data: { code: string; playerToken: string; trickedPlayerIds: string[] }) => {
+      try {
+        const { code, playerToken, trickedPlayerIds } = data;
+        const playerId = gameStore.getPlayerIdFromToken(code, playerToken);
+
+        if (!playerId) {
+          socket.emit('error', { code: 401, message: 'Invalid token' });
+          return;
+        }
+
+        gameEngine.updateSelection(code, playerId, trickedPlayerIds);
+
+      } catch (error) {
+        console.error('Error updating selection:', error);
         socket.emit('error', { code: 500, message: 'Internal server error' });
       }
     });

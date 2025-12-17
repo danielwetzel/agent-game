@@ -4,7 +4,7 @@ import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { Avatar, AvatarFallback } from '@/components/ui/avatar'
 import { ChevronLeft, ChevronRight, Trophy, Target, Users } from 'lucide-react'
-import { Player } from '@/types'
+import { Player, RevealViewState } from '@/types'
 import { cn } from '@/lib/utils'
 
 interface PlayerReveal {
@@ -17,6 +17,7 @@ interface PlayerReveal {
   partnerId?: string
   partnerName?: string
   partnerEmoji?: string
+  teamName?: string
 }
 
 interface RevealViewProps {
@@ -27,9 +28,8 @@ interface RevealViewProps {
   onPrevious: () => void
   players: Player[]
   isHost: boolean
+  viewState: RevealViewState
 }
-
-type ViewState = 'reveal' | 'pre-winner' | 'winner'
 
 export function RevealView({
   reveals,
@@ -38,10 +38,10 @@ export function RevealView({
   onNext,
   onPrevious,
   players,
-  isHost
+  isHost,
+  viewState
 }: RevealViewProps) {
   const [displayCount, setDisplayCount] = useState(0)
-  const [viewState, setViewState] = useState<ViewState>('reveal')
 
   const currentReveal = reveals[currentIndex]
   const isFirst = currentIndex === 0
@@ -76,25 +76,9 @@ export function RevealView({
     return () => clearInterval(timer)
   }, [currentIndex, viewState, currentReveal])
 
-  // Reset view state when going back
-  useEffect(() => {
-    setViewState('reveal')
-  }, [currentIndex])
-
+  // handleNext just calls onNext - the backend handles all state transitions
   const handleNext = () => {
-    if (isLast && viewState === 'reveal') {
-      // Show pre-winner announcement
-      setViewState('pre-winner')
-    } else if (viewState === 'pre-winner') {
-      // Show winner
-      setViewState('winner')
-    } else if (viewState === 'winner') {
-      // End game
-      onNext()
-    } else {
-      // Go to next player
-      onNext()
-    }
+    onNext()
   }
 
   if (!currentReveal && viewState === 'reveal') {
@@ -178,6 +162,11 @@ export function RevealView({
                   className="flex flex-col items-center gap-3 animate-scale-in"
                   style={{ animationDelay: `${0.3 + index * 0.1}s`, animationFillMode: 'backwards' }}
                 >
+                  {winner.isPaired && winner.teamName && (
+                    <div className="text-xl font-bold text-pink-400 mb-1">
+                      {winner.teamName}
+                    </div>
+                  )}
                   <div className="flex items-center gap-3">
                     <Avatar className="h-24 w-24 ring-4 ring-yellow-500 ring-offset-4 ring-offset-background shadow-lg shadow-yellow-500/30">
                       <AvatarFallback className="text-6xl">
@@ -279,6 +268,12 @@ export function RevealView({
               )}
             </div>
 
+            {currentReveal.isPaired && currentReveal.teamName && (
+              <div className="text-xl font-bold text-pink-400 mb-1">
+                {currentReveal.teamName}
+              </div>
+            )}
+
             <div className="text-2xl font-bold text-center">
               {currentReveal.playerName}
               {currentReveal.isPaired && currentReveal.partnerName && (
@@ -286,7 +281,7 @@ export function RevealView({
               )}
             </div>
 
-            {currentReveal.isPaired && (
+            {currentReveal.isPaired && !currentReveal.teamName && (
               <Badge className="bg-pink-500/20 text-pink-400 border-pink-500/30">
                 <Users className="h-3 w-3 mr-1" />
                 Team Task

@@ -8,12 +8,15 @@ import {
   PlayerScore,
   Task,
   PlayerTask,
-  TrickedSelection
+  TrickedSelection,
+  RevealViewState
 } from '../types';
 import { gameStore } from './store';
 import tasksData from '../words/tasks.json';
+import teamNamesData from '../words/team-names.json';
 
 const allTasks: Task[] = tasksData as Task[];
+const allTeamNames: string[] = teamNamesData as string[];
 
 export class GameEngine {
   private io: any;
@@ -33,10 +36,6 @@ export class GameEngine {
       this.emitError(sessionCode, 'Need at least 3 players to start');
       return;
     }
-
-    // Transition to task_assignment phase
-    state.phase = 'task_assignment';
-    this.emitToRoom(sessionCode, 'session/state', this.sanitizeStateFor(state));
 
     // Filter tasks by environment
     const availableTasks = allTasks.filter(task =>
@@ -68,18 +67,25 @@ export class GameEngine {
       });
     } else {
       // Paired mode - every 2 players share a UNIQUE task
+      // Shuffle team names for random assignment
+      const shuffledTeamNames = [...allTeamNames].sort(() => Math.random() - 0.5);
+      let teamNameIndex = 0;
+
       for (let i = 0; i < shuffledPlayers.length; i += 2) {
         const task = shuffledTasks[taskIndex % shuffledTasks.length];
         taskIndex++;
 
         if (i + 1 < shuffledPlayers.length) {
-          // Pair of players
+          // Pair of players - assign a funny team name
+          const teamName = shuffledTeamNames[teamNameIndex % shuffledTeamNames.length];
+          teamNameIndex++;
           playerTasks.push({
             taskId: task.id,
-            assignedTo: [shuffledPlayers[i].id, shuffledPlayers[i + 1].id]
+            assignedTo: [shuffledPlayers[i].id, shuffledPlayers[i + 1].id],
+            teamName
           });
         } else {
-          // Odd player gets solo task
+          // Odd player gets solo task (no team name)
           playerTasks.push({
             taskId: task.id,
             assignedTo: [shuffledPlayers[i].id]
@@ -91,6 +97,7 @@ export class GameEngine {
     state.tasks = playerTasks;
     state.selections = [];
     state.currentRevealIndex = null;
+    state.revealViewState = null;
 
     gameStore.updateState(sessionCode, state);
 
@@ -106,7 +113,8 @@ export class GameEngine {
       const privateTask: PrivateTask = {
         taskId: task.id,
         taskText: task.text,
-        partnerId
+        partnerId,
+        teamName: playerTask.teamName
       };
 
       this.emitToPlayer(sessionCode, player.id, 'game/task_assigned', privateTask);
@@ -137,6 +145,33 @@ export class GameEngine {
 
     this.emitToRoom(sessionCode, 'session/state', this.sanitizeStateFor(state));
     this.emitToRoom(sessionCode, 'phase/selection_started', {});
+  }
+
+  // Update selection in real-time (broadcasts to partner if in pair mode)
+  updateSelection(sessionCode: string, playerId: PlayerId, trickedPlayerIds: PlayerId[]): void {
+    const session = gameStore.getSession(sessionCode);
+    if (!session || session.state.phase !== 'selection') return;
+
+    const { state } = session;
+
+    // Validate player exists
+    const player = state.players.find(p => p.id === playerId);
+    if (!player) return;
+
+    // Check if player is in a pair
+    const playerTask = state.tasks.find(pt => pt.assignedTo.includes(playerId));
+    if (!playerTask) return;
+
+    // If in pair mode, broadcast selection update to partner
+    if (playerTask.assignedTo.length > 1) {
+      const partnerId = playerTask.assignedTo.find(id => id !== playerId);
+      if (partnerId) {
+        this.emitToPlayer(sessionCode, partnerId, 'selection/partner_update', {
+          partnerId: playerId,
+          trickedPlayerIds
+        });
+      }
+    }
   }
 
   submitTricks(sessionCode: string, playerId: PlayerId, trickedPlayerIds: PlayerId[]): void {
@@ -175,6 +210,15 @@ export class GameEngine {
           trickedPlayerIds
         });
       });
+
+      // Notify partner that submission happened
+      const partnerId = playerTask.assignedTo.find(id => id !== playerId);
+      if (partnerId) {
+        this.emitToPlayer(sessionCode, partnerId, 'selection/partner_submitted', {
+          partnerId: playerId,
+          trickedPlayerIds
+        });
+      }
     }
 
     gameStore.updateState(sessionCode, state);
@@ -218,6 +262,7 @@ export class GameEngine {
 
     state.phase = 'reveal';
     state.currentRevealIndex = 0;
+    state.revealViewState = 'reveal';
     gameStore.updateState(sessionCode, state);
 
     this.emitToRoom(sessionCode, 'session/state', this.sanitizeStateFor(state));
@@ -254,17 +299,36 @@ export class GameEngine {
 
     taskResults.sort((a, b) => a.trickCount - b.trickCount);
 
-    const nextIndex = state.currentRevealIndex + 1;
+    const isOnLastReveal = state.currentRevealIndex === taskResults.length - 1;
 
-    if (nextIndex >= taskResults.length) {
-      // All reveals shown, end game
-      this.endGame(sessionCode, taskResults);
-    } else {
-      state.currentRevealIndex = nextIndex;
-      gameStore.updateState(sessionCode, state);
-
-      this.sendReveal(sessionCode, nextIndex, taskResults);
+    // Handle view state transitions on last reveal
+    if (isOnLastReveal) {
+      if (state.revealViewState === 'reveal') {
+        // Move to pre-winner announcement
+        state.revealViewState = 'pre-winner';
+        gameStore.updateState(sessionCode, state);
+        this.emitToRoom(sessionCode, 'game/reveal_view_state', { revealViewState: state.revealViewState });
+        return;
+      } else if (state.revealViewState === 'pre-winner') {
+        // Move to winner announcement
+        state.revealViewState = 'winner';
+        gameStore.updateState(sessionCode, state);
+        this.emitToRoom(sessionCode, 'game/reveal_view_state', { revealViewState: state.revealViewState });
+        return;
+      } else if (state.revealViewState === 'winner') {
+        // End the game
+        this.endGame(sessionCode, taskResults);
+        return;
+      }
     }
+
+    // Not on last reveal, go to next
+    const nextIndex = state.currentRevealIndex + 1;
+    state.currentRevealIndex = nextIndex;
+    state.revealViewState = 'reveal'; // Reset view state for new reveal
+    gameStore.updateState(sessionCode, state);
+
+    this.sendReveal(sessionCode, nextIndex, taskResults);
   }
 
   previousReveal(sessionCode: string, hostPlayerId: PlayerId): void {
@@ -279,7 +343,23 @@ export class GameEngine {
       return;
     }
 
-    if (state.currentRevealIndex === null || state.currentRevealIndex <= 0) return;
+    if (state.currentRevealIndex === null) return;
+
+    // Handle going back from pre-winner/winner states
+    if (state.revealViewState === 'winner') {
+      state.revealViewState = 'pre-winner';
+      gameStore.updateState(sessionCode, state);
+      this.emitToRoom(sessionCode, 'game/reveal_view_state', { revealViewState: state.revealViewState });
+      return;
+    } else if (state.revealViewState === 'pre-winner') {
+      state.revealViewState = 'reveal';
+      gameStore.updateState(sessionCode, state);
+      this.emitToRoom(sessionCode, 'game/reveal_view_state', { revealViewState: state.revealViewState });
+      return;
+    }
+
+    // Can't go back from first reveal
+    if (state.currentRevealIndex <= 0) return;
 
     // Sort tasks by trick count
     const taskResults = state.tasks.map(task => {
@@ -297,6 +377,7 @@ export class GameEngine {
 
     const prevIndex = state.currentRevealIndex - 1;
     state.currentRevealIndex = prevIndex;
+    state.revealViewState = 'reveal';
     gameStore.updateState(sessionCode, state);
 
     this.sendReveal(sessionCode, prevIndex, taskResults);
@@ -316,7 +397,8 @@ export class GameEngine {
       playerIds: result.task.assignedTo,
       taskText: task.text,
       trickCount: result.trickCount,
-      trickedPlayerIds: result.trickedPlayerIds
+      trickedPlayerIds: result.trickedPlayerIds,
+      teamName: result.task.teamName
     };
 
     // Emit full reveal data
@@ -341,10 +423,14 @@ export class GameEngine {
     // Update scoreboard
     this.updateScoreboard(state, winnerPlayerIds);
 
+    // Get the team name of the winner(s) if applicable
+    const winnerTeamName = winningTasks.length === 1 ? winningTasks[0].task.teamName : undefined;
+
     const result: GameEndResult = {
       winner: {
         playerIds: winnerPlayerIds,
-        trickCount: maxTricks
+        trickCount: maxTricks,
+        teamName: winnerTeamName
       },
       allResults: taskResults.map(r => {
         const task = allTasks.find(t => t.id === r.task.taskId)!;
@@ -352,7 +438,8 @@ export class GameEngine {
           playerIds: r.task.assignedTo,
           taskText: task.text,
           trickCount: r.trickCount,
-          trickedPlayerIds: r.trickedPlayerIds
+          trickedPlayerIds: r.trickedPlayerIds,
+          teamName: r.task.teamName
         };
       })
     };
@@ -404,6 +491,7 @@ export class GameEngine {
     state.tasks = [];
     state.selections = [];
     state.currentRevealIndex = null;
+    state.revealViewState = null;
 
     // Reset player states
     state.players.forEach(player => {

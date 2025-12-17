@@ -70,6 +70,7 @@ export async function sessionRoutes(fastify: FastifyInstance) {
       tasks: [],
       selections: [],
       currentRevealIndex: null,
+      revealViewState: null,
       scoreboard: null
     };
 

@@ -11,11 +11,12 @@ export interface Player {
 
 export type GamePhase =
   | "lobby"
-  | "task_assignment"
   | "action_phase"
   | "selection"
   | "reveal"
   | "ended";
+
+export type RevealViewState = "reveal" | "pre-winner" | "winner";
 
 export interface Task {
   id: string;
@@ -27,6 +28,7 @@ export interface Task {
 export interface PlayerTask {
   taskId: string;
   assignedTo: PlayerId[]; // Array to support paired mode
+  teamName?: string; // Funny team name for paired mode
 }
 
 export interface TrickedSelection {
@@ -50,6 +52,7 @@ export interface SessionState {
   selections: TrickedSelection[];
   // Reveal phase data
   currentRevealIndex: number | null;
+  revealViewState: RevealViewState | null;
   scoreboard: Scoreboard | null;
 }
 
@@ -82,18 +85,21 @@ export interface PrivateTask {
   taskId: string;
   taskText: string;
   partnerId?: PlayerId; // If in paired mode
+  teamName?: string; // Funny team name for paired mode
 }
 
 export interface GameEndResult {
   winner: {
     playerIds: PlayerId[];
     trickCount: number;
+    teamName?: string;
   };
   allResults: Array<{
     playerIds: PlayerId[];
     taskText: string;
     trickCount: number;
     trickedPlayerIds: PlayerId[];
+    teamName?: string;
   }>;
 }
 

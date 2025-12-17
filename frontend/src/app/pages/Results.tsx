@@ -54,38 +54,70 @@ export function Results() {
   }
 
   const didIWin = gameResult.winner.playerIds.includes(me.playerId || '')
-  const winnerPlayers = gameResult.winner.playerIds
-    .map(id => session.players.find(p => p.id === id))
-    .filter(Boolean)
+
+  // Check if winners form teams by looking at the allResults
+  const winningResults = gameResult.allResults.filter(
+    r => r.trickCount === gameResult.winner.trickCount
+  )
 
   return (
     <div className="min-h-screen p-4">
       <div className="max-w-4xl mx-auto">
         {/* Winner Banner */}
-        <Card className={`game-card mb-8 ${didIWin ? 'border-yellow-500/50 bg-yellow-500/10' : 'border-muted/50'}`}>
+        <Card className={`game-card mb-8 ${didIWin ? 'border-yellow-500/50 bg-gradient-to-br from-yellow-500/10 to-pink-500/5' : 'border-muted/50'}`}>
           <CardContent className="text-center py-8">
-            <div className="flex items-center justify-center gap-3 mb-4">
+            <div className="flex items-center justify-center gap-3 mb-6">
               <Trophy className={`h-12 w-12 ${didIWin ? 'text-yellow-400 animate-bounce' : 'text-muted-foreground'}`} />
-              <h1 className="text-4xl font-bold bg-gradient-to-r from-yellow-300 to-orange-400 bg-clip-text text-transparent">
+              <h1 className="text-4xl font-bold text-white">
                 {didIWin ? 'You Won!' : 'Game Over!'}
               </h1>
             </div>
 
             <div className="space-y-4">
-              <div className="flex items-center justify-center gap-3 flex-wrap">
-                {winnerPlayers.map(player => (
-                  <div key={player!.id} className="flex items-center gap-2 px-4 py-2 rounded-full bg-yellow-500/20 border border-yellow-500/30">
-                    <Avatar className="h-8 w-8 ring-2 ring-yellow-500">
-                      <AvatarFallback className="text-xl">{player!.emoji}</AvatarFallback>
-                    </Avatar>
-                    <span className="font-bold text-yellow-300">{player!.name}</span>
-                  </div>
-                ))}
+              {/* Display winners grouped by team */}
+              <div className="flex items-center justify-center gap-4 flex-wrap">
+                {winningResults.map((result, idx) => {
+                  const teamPlayers = result.playerIds
+                    .map(id => session.players.find(p => p.id === id))
+                    .filter(Boolean)
+                  const isPairedTeam = teamPlayers.length > 1
+
+                  return (
+                    <div
+                      key={idx}
+                      className={`flex flex-col items-center gap-2 px-5 py-3 rounded-2xl ${
+                        isPairedTeam
+                          ? 'bg-pink-500/15 border border-pink-500/30'
+                          : 'bg-white/10 border border-white/20'
+                      }`}
+                    >
+                      {isPairedTeam && result.teamName && (
+                        <div className="text-sm font-bold text-pink-400">
+                          {result.teamName}
+                        </div>
+                      )}
+                      <div className="flex items-center gap-2">
+                        {teamPlayers.map((player, playerIdx) => (
+                          <div key={player!.id} className="flex items-center gap-2">
+                            {playerIdx > 0 && (
+                              <span className="text-pink-400 font-bold">&</span>
+                            )}
+                            <Avatar className={`h-10 w-10 ring-2 ${isPairedTeam ? 'ring-pink-400' : 'ring-white/50'}`}>
+                              <AvatarFallback className="text-xl">{player!.emoji}</AvatarFallback>
+                            </Avatar>
+                            <span className="font-bold text-white">{player!.name}</span>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )
+                })}
               </div>
 
               <p className="text-2xl font-bold text-yellow-400">
-                Most Deceptive with {gameResult.winner.trickCount} tricks!
+                {gameResult.winner.trickCount} trick{gameResult.winner.trickCount !== 1 ? 's' : ''}
               </p>
+              <p className="text-sm text-muted-foreground">Most Deceptive!</p>
             </div>
           </CardContent>
         </Card>
@@ -122,13 +154,19 @@ export function Results() {
                         <div className="flex items-center gap-2 flex-wrap">
                           {players.map(player => (
                             <div key={player!.id} className="flex items-center gap-2">
-                              <Avatar className="h-8 w-8">
+                              <Avatar className={`h-8 w-8 ${isPaired ? 'ring-1 ring-pink-400/50' : ''}`}>
                                 <AvatarFallback className="text-lg">{player!.emoji}</AvatarFallback>
                               </Avatar>
-                              <span className="font-medium">{player!.name}</span>
+                              <span className="font-medium text-white">{player!.name}</span>
                             </div>
                           ))}
-                          {isPaired && (
+                          {isPaired && result.teamName && (
+                            <Badge className="bg-pink-500/20 text-pink-300 border-pink-500/30">
+                              <Users className="h-3 w-3 mr-1" />
+                              {result.teamName}
+                            </Badge>
+                          )}
+                          {isPaired && !result.teamName && (
                             <Badge className="bg-pink-500/20 text-pink-300 border-pink-500/30">
                               <Users className="h-3 w-3 mr-1" />
                               Team

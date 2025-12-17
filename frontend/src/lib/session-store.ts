@@ -1,5 +1,5 @@
 import { create } from 'zustand'
-import { SessionState, PlayerId, PrivateTask, GameEndResult } from '@/types'
+import { SessionState, PlayerId, PrivateTask, GameEndResult, RevealViewState } from '@/types'
 import { socketManager } from './socket'
 import { toast } from './use-toast'
 
@@ -60,6 +60,7 @@ export interface RevealData {
   taskText: string
   trickCount: number
   trickedPlayerIds: PlayerId[]
+  teamName?: string
 }
 
 interface SessionStore {
@@ -75,6 +76,8 @@ interface SessionStore {
     emoji: string | null
   }
   isConnected: boolean
+  partnerSelection: PlayerId[] // Partner's current selection (for pair mode)
+  partnerHasSubmitted: boolean // Whether partner has submitted their selection
 
   // Actions
   setSession: (session: SessionState) => void
@@ -83,8 +86,11 @@ interface SessionStore {
   setMe: (me: Partial<SessionStore['me']>) => void
   setTask: (task: PrivateTask) => void
   setConnected: (connected: boolean) => void
+  setPartnerSelection: (selection: PlayerId[]) => void
+  setPartnerSubmitted: (submitted: boolean) => void
   connect: (code: string, token: string) => void
   disconnect: () => void
+  updateSelection: (trickedPlayerIds: PlayerId[]) => void
   submitTricks: (trickedPlayerIds: PlayerId[]) => void
   advanceReveal: () => void
   recallPlayers: () => void
@@ -103,6 +109,8 @@ export const useSessionStore = create<SessionStore>((set, get) => ({
     emoji: null,
   },
   isConnected: false,
+  partnerSelection: [],
+  partnerHasSubmitted: false,
 
   setSession: (session) => set({ session }),
 
@@ -139,6 +147,10 @@ export const useSessionStore = create<SessionStore>((set, get) => ({
 
   setConnected: (connected) => set({ isConnected: connected }),
 
+  setPartnerSelection: (selection) => set({ partnerSelection: selection }),
+
+  setPartnerSubmitted: (submitted) => set({ partnerHasSubmitted: submitted }),
+
   connect: (code, token) => {
     const socket = socketManager.connect()
 
@@ -153,6 +165,15 @@ export const useSessionStore = create<SessionStore>((set, get) => ({
 
     // Session state updates
     socket.on('session/state', (state: SessionState) => {
+      const currentSession = get().session
+      // Clear reveals when entering reveal phase from a different phase
+      // or when game restarts (phase goes back to lobby)
+      if (state.phase === 'reveal' && currentSession?.phase !== 'reveal') {
+        set({ reveals: [] })
+      }
+      if (state.phase === 'lobby' && currentSession?.phase === 'ended') {
+        set({ reveals: [], partnerSelection: [], partnerHasSubmitted: false })
+      }
       get().setSession(state)
     })
 
@@ -168,7 +189,7 @@ export const useSessionStore = create<SessionStore>((set, get) => ({
       get().setTask(privateTask)
       toast({
         title: 'Secret Task Assigned!',
-        description: 'Click to reveal your task'
+        description: 'Check out your mission'
       })
     })
 
@@ -198,9 +219,35 @@ export const useSessionStore = create<SessionStore>((set, get) => ({
       }
     })
 
+    // Reveal view state updates (syncs pre-winner/winner screens to all players)
+    socket.on('game/reveal_view_state', (data: { revealViewState: RevealViewState }) => {
+      const currentSession = get().session
+      if (currentSession) {
+        get().setSession({
+          ...currentSession,
+          revealViewState: data.revealViewState
+        })
+      }
+    })
+
     // Individual reveal data
     socket.on('reveal/show', (reveal: RevealData) => {
       get().addReveal(reveal)
+    })
+
+    // Partner selection update (real-time sync in pair mode)
+    socket.on('selection/partner_update', (data: { partnerId: PlayerId; trickedPlayerIds: PlayerId[] }) => {
+      get().setPartnerSelection(data.trickedPlayerIds)
+    })
+
+    // Partner submitted their selection
+    socket.on('selection/partner_submitted', (data: { partnerId: PlayerId; trickedPlayerIds: PlayerId[] }) => {
+      get().setPartnerSelection(data.trickedPlayerIds)
+      get().setPartnerSubmitted(true)
+      toast({
+        title: 'Partner Submitted!',
+        description: 'Your team selection has been submitted.'
+      })
     })
 
     // Game ended
@@ -214,6 +261,23 @@ export const useSessionStore = create<SessionStore>((set, get) => ({
           ? `You tricked the most people with ${result.winner.trickCount} tricks!`
           : 'Better luck next time!',
         variant: didIWin ? 'default' : 'destructive'
+      })
+    })
+
+    // Game restarted - clear game-specific state
+    socket.on('game/restarted', () => {
+      set({
+        reveals: [],
+        gameResult: null,
+        partnerSelection: [],
+        partnerHasSubmitted: false
+      })
+      // Clear task from me
+      const currentMe = get().me
+      get().setMe({ ...currentMe, task: null })
+      toast({
+        title: 'New Game Starting!',
+        description: 'Get ready for another round.'
       })
     })
 
@@ -247,6 +311,13 @@ export const useSessionStore = create<SessionStore>((set, get) => ({
   disconnect: () => {
     socketManager.disconnect()
     set({ isConnected: false })
+  },
+
+  updateSelection: (trickedPlayerIds) => {
+    const { session, me } = get()
+    if (session && me.token) {
+      socketManager.updateSelection(session.code, me.token, trickedPlayerIds)
+    }
   },
 
   submitTricks: (trickedPlayerIds) => {
@@ -293,6 +364,8 @@ export const useSessionStore = create<SessionStore>((set, get) => ({
         emoji: null,
       },
       isConnected: false,
+      partnerSelection: [],
+      partnerHasSubmitted: false,
     })
   },
 }))
